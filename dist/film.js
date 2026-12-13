@@ -1,0 +1,69 @@
+// One context. The world streams packed geometry through WebGL 2 into a Three.js
+// render target. The final triangle is a Three.js pass working on linear radiance.
+function filmPipeline(canvas,gl,T){
+ const output=new T.WebGLRenderer({canvas,context:gl,antialias:false,alpha:false})
+ output.autoClear=false
+ output.outputColorSpace=T.SRGBColorSpace
+ output.toneMapping=T.ACESFilmicToneMapping
+ const fp16=!!gl.getExtension('EXT_color_buffer_float')
+ const bufferScale=fp16?1:.32
+ const scene=new T.Scene(),camera=new T.Camera(),geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+ const uniforms={}
+ for(const k of ['colorMap','depthMap','historyTex','temporalWeight','toneMappingExposure','bufferScale',
+  'solar','pixel','day','evening','time','aspect','zoom','focus','quality','exposure','aperture'])uniforms[k]={value:0}
+ const clean=s=>s.replace(/^#version 300 es\s*/,'')
+ const material=new T.RawShaderMaterial({uniforms,vertexShader:clean(screenVS),fragmentShader:clean(postFS),
+    glslVersion:T.GLSL3,blending:T.NoBlending,depthTest:false,depthWrite:false,side:T.DoubleSide})
+ const mesh=new T.Mesh(geo,material)
+ mesh.frustumCulled=false;scene.add(mesh)
+ let target,history
+ function detach(){
+  output.resetState()
+  gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0)
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.CULL_FACE)
+  gl.colorMask(true,true,true,true)
+ }
+ function resize(w,h,temporal){
+  if(target)target.dispose()
+  if(history)history.dispose()
+  output.setSize(w,h,false)
+  const depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType)
+  depthTexture.minFilter=depthTexture.magFilter=T.NearestFilter
+  target=new T.WebGLRenderTarget(w,h,{
+    depthTexture,depthBuffer:true,stencilBuffer:false,type:fp16?T.HalfFloatType:T.UnsignedByteType,
+    format:T.RGBAFormat,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,
+    colorSpace:T.LinearSRGBColorSpace,generateMipmaps:true
+  })
+  target.texture.generateMipmaps=true
+  output.setRenderTarget(target)
+  const fbo=gl.getParameter(gl.FRAMEBUFFER_BINDING)
+  const color=gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)
+  if(!fbo||!color||gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+    throw Error('無法建立 HDR 畫面')
+  output.setRenderTarget(null)
+  history=new T.FramebufferTexture(temporal?w:1,temporal?h:1)
+  history.minFilter=history.magFilter=T.LinearFilter
+  history.generateMipmaps=false
+  uniforms.colorMap.value=target.texture;uniforms.depthMap.value=target.depthTexture
+  uniforms.historyTex.value=history
+  detach()
+  return {fbo,color,w,h}
+ }
+ function present(v,temporal){
+  detach()
+  // Sunny 16 reference at ISO 100. EV and the light calibration are in stops.
+  const ev100=Math.log2(16*16*125)-Math.log2(Math.max(.001,v.exposure))
+  output.toneMappingExposure=.89*Math.pow(2,Math.log2(32000)-ev100)
+  uniforms.toneMappingExposure.value=output.toneMappingExposure
+  for(const key of ['temporalWeight','solar','pixel','day','evening','time','aspect','zoom','focus','quality','exposure','aperture'])uniforms[key].value=v[key]
+  uniforms.bufferScale.value=bufferScale
+  output.setRenderTarget(null);output.render(scene,camera)
+  if(temporal)output.copyFramebufferToTexture(history)
+  detach()
+ }
+ detach()
+ return {resize,present,fp16,bufferScale}
+}

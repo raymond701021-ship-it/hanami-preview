@@ -281,15 +281,16 @@ function loadArtwork(url){
 }
 async function init(){
  try{
+ const T=await import('./vendor/three.module.js?v=2c674145e6');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();problem(Error('繪圖記憶體不足，請重新整理並降低畫質'))});
  const step=msg=>new Promise(r=>{$('status').textContent=msg;requestAnimationFrame(()=>r())});
- const artwork=Promise.all(textureData.slice(0,24).map(loadArtwork));
+ const artwork=Promise.all(selectArtwork(textureData,touchActive()||coarse).map(loadArtwork));
  roads();await step('正在鋪設石階與參道');terrain();await step('正在架設迴廊與木造殿堂');temples();garden();
  await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();indexWorld();mapDraw();arrive();
- await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork);requestAnimationFrame(tick)
+ await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork,T);requestAnimationFrame(tick)
  }catch(e){problem(e)}
 }
 init();

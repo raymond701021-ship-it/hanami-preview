@@ -6,9 +6,13 @@ uniform float time,day,evening,power,aspect,zoom,quality,clipY,exposure,aperture
 uniform vec3 eye,sun,skyTint,horizon,forward,rightDir,topDir;
 uniform vec2 pixel,wind;
 uniform mat4 viewProj,sunProj;
-uniform sampler2D shadeMap,mirrorTex,colorMap,depthMap,surfaceAtlas,flowers,leafTex,pineTex,grassTex,wearAtlas;
+uniform float bufferScale;
+uniform vec3 lodBand;
+uniform highp sampler2D shadeMap,mirrorTex,colorMap,depthMap,surfaceAtlas,flowers,leafTex,pineTex,grassTex,wearAtlas;
 uniform vec3 lampA,lampB,lampC,lampD;
 
+vec3 fromSRGB(vec3 c){return mix(c/12.92,pow(max((c+.055)/1.055,vec3(0.)),vec3(2.4)),step(.04045,c));}
+vec3 toSRGB(vec3 c){return mix(12.92*c,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));}
 float sat(float x){return clamp(x,0.,1.);}
 float hash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vnoise(vec2 p){
@@ -16,7 +20,7 @@ float vnoise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 float fbm(vec2 p){return .52*vnoise(p)+.26*vnoise(p*2.08)+.14*vnoise(p*4.27)+.08*vnoise(p*8.8);}
-vec3 fogColor(vec3 r){return horizon+vec3(.28,.14,.04)*pow(max(dot(sun,r),0.),6.)*(.25+day);}
+vec3 fogColor(vec3 r){return fromSRGB(horizon)+vec3(.28,.14,.04)*pow(max(dot(sun,r),0.),6.)*(.25+day);}
 `;
 const vertex=shaderHead+`
 layout(location=0) in vec3 pos;
@@ -29,6 +33,7 @@ layout(location=6) in vec3 tint;
 out vec3 P,N,C;
 out vec2 U;
 flat out int M;
+flat out float lodKeep;
 void main(){
  mat2 R=mat2(rotation.x,-rotation.y,rotation.y,rotation.x);
  P=pos*offsetSize.w;P.xz=R*P.xz;P+=offsetSize.xyz;
@@ -37,24 +42,27 @@ void main(){
  if(M==7||M==8||M==22||M==16||M==17||M==19||M==20){
   float s=sin(dot(P.xz,vec2(.45,.39))+time*1.94)+.36*sin(time*3.26+P.x*.92);
   float bend=M==20?U.y*U.y:clamp(pos.y*.95,0.,1.);
+  if(M==16||M==17||M==19)s=.92*sin(dot(offsetSize.xz,vec2(.21,.33))+time*.76+pos.y*.41)+.23*s;
   float a=(M==16||M==17||M==19||M==20)?.084:.057;
   P.xz+=wind*(s*a*bend);P.y+=.012*cos(P.x+P.z+time*2.26)*bend;
  }
  if(M==21)P.z+=wind.x*.036*U.y*U.y*sin(P.x*4.+time*2.4);
+ lodKeep=lodBand.z==0.?1.:1.-smoothstep(lodBand.x,lodBand.y,distance(offsetSize.xz,eye.xz));
  gl_Position=viewProj*vec4(P,1.);
 }`;
 const surfaces=shaderHead+`
 in vec3 P,N,C;
 in vec2 U;
 flat in int M;
+flat in float lodKeep;
 out vec4 frag;
 vec3 atlas(vec2 p,vec2 corner){
  vec2 u=corner*.5+.006+.486*abs(fract(p*.5)*2.-1.);
- return textureGrad(surfaceAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb;
+ return toSRGB(textureGrad(surfaceAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb);
 }
 vec3 worn(vec2 p,vec2 corner){
  vec2 u=corner*.5+.008+.483*abs(fract(p*.5)*2.-1.);
- return textureGrad(wearAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb;
+ return toSRGB(textureGrad(wearAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb);
 }
 float spray(vec2 uv){
  if(M==16)return texture(flowers,vec2(uv.x,1.-uv.y)).a-.312;
@@ -67,7 +75,7 @@ const surfaceFS=surfaces+`
 uniform highp sampler3D lightField;
 
 // Nine real SH coefficients convolved against the cosine lobe, from Pathway Morning.
-uniform highp sampler2DArray scanMap;
+uniform highp sampler2DArray scanMap,scanColor,finishColor,finishDetail;
 uniform sampler2D fieldLight;
 vec3 skyIntegral(vec3 n){
  vec3 sky=vec3(3.135769,3.241359,3.39422)*.282095+
@@ -89,15 +97,15 @@ vec3 specEnv(vec3 r,float roughness){
 // Tangent basis from differentials supports the imported glTF UV charts as well as world projections.
 void pbrSample(int layer,vec2 st,float weight,float intensity,inout vec3 c,inout vec3 normal,inout float occ,inout float rough){
  vec2 gx=dFdx(st),gy=dFdy(st);
- vec3 base=textureGrad(scanMap,vec3(st,float(layer*3)),gx,gy).rgb;
- vec3 tangentN=textureGrad(scanMap,vec3(st,float(layer*3+1)),gx,gy).rgb*2.-1.;
- vec3 metrics=textureGrad(scanMap,vec3(st,float(layer*3+2)),gx,gy).rgb;
+ vec3 base=toSRGB(textureGrad(scanColor,vec3(st,float(layer)),gx,gy).rgb);
+ vec3 tangentN=textureGrad(scanMap,vec3(st,float(layer*2)),gx,gy).rgb*2.-1.;
+ vec3 metrics=textureGrad(scanMap,vec3(st,float(layer*2+1)),gx,gy).rgb;
  vec3 u=cross(dFdy(P),normal),v=cross(normal,dFdx(P));
  vec3 T=u*gx.x+v*gy.x,B=-(u*gx.y+v*gy.y);
  float inv=inversesqrt(max(max(dot(T,T),dot(B,B)),.00000000000000001));
  vec3 tn=normalize(normal*max(.25,tangentN.z)+(tangentN.x*T+tangentN.y*B)*inv);
  normal=normalize(mix(normal,tn,intensity));
- c=mix(c,base,weight);
+ c=toSRGB(mix(fromSRGB(c),fromSRGB(base),weight));
  occ=mix(1.,metrics.r,.91);
  rough=clamp(metrics.g,.237,.925);
 }
@@ -116,28 +124,61 @@ vec3 bump(vec3 n,vec3 p,float height,float strength){
  float k=length(grad);
  return normalize(n-strength*grad/max(max(k,abs(d)),.0000001));
 }
-float shadow(vec3 n){
- vec3 q=(sunProj*vec4(P+.022*n,1.)).xyz*.5+.5;
- float f=max(abs(q.x-.5),abs(q.y-.5));
- if(f>.5||q.z>1.||q.z<0.)return 1.;
- float amount=0.;vec2 s=1./vec2(textureSize(shadeMap,0));
- float z=q.z-.00016-.00024*(1.-abs(dot(n,sun)));
- if(quality<.5)amount=step(z,texture(shadeMap,q.xy).x);
- else {
-  int count=quality<1.5?4:quality<2.5?9:14;
-  float rot=6.283*hash(gl_FragCoord.xy);
-  for(int j=0;j<14;j++){
-   if(j>=count)break;
-   float a=float(j)*2.39996+rot;
-   vec2 o=vec2(cos(a),sin(a))*sqrt((float(j)+.5)/float(count));
-   amount+=step(z,texture(shadeMap,q.xy+o*s*(quality<1.5?1.18:2.04)).x);
+uniform highp sampler2D nearShade;
+uniform mat4 nearProj;
+uniform vec2 cascadeRadius;
+// Orthographic depth in basis() spans 220 metres. Predict receiver depth at
+// each texel centre before the comparison so sloped paving stays in contact.
+float lightVisibility(highp sampler2D map,vec3 q,float radius,vec2 slope,float bias){
+ vec2 size=vec2(textureSize(map,0));
+ vec2 st=q.xy*size-.5;
+ ivec2 origin=ivec2(floor(st));
+ vec2 phase=fract(st);
+ float dz=(2.*radius/size.x)/220.;
+ float reference=q.z-bias*dz-.0008/220.;
+ // Separable tent PCF. Fractional weights avoid jumps as the camera moves.
+ int width=quality<1.5?1:2;
+ float result=0.;
+ for(int y=1-width;y<=width;++y){
+  for(int x=1-width;x<=width;++x){
+   vec2 delta=vec2(x,y)-phase;
+   vec2 weight=vec2(float(width))-abs(delta);
+   float limit=reference+dot(slope,delta)*dz;
+   float depth=texelFetch(map,origin+ivec2(x,y),0).r;
+   result+=weight.x*weight.y*step(limit,depth);
   }
-  amount/=float(count);
  }
- return mix(amount,1.,smoothstep(.42,.5,f));
+ return result/(width==1?1.:16.);
+}
+float shadow(vec3 n){
+ vec3 geometric=cross(dFdx(P),dFdy(P));
+ float g2=dot(geometric,geometric);
+ geometric=g2>1.e-19?geometric*inversesqrt(g2):n;
+ vec3 lightN=(mat3(sunProj)*geometric)*vec3(cascadeRadius.yy,-110.);
+ vec2 slope=lightN.xy*(sign(lightN.z)/max(abs(lightN.z),.115));
+ float bias=.24+.52*(1.-min(1.,abs(lightN.z)));
+ vec3 a=(nearProj*vec4(P,1.)).xyz*.5+.5;
+ float edge=max(abs(a.x-.5),abs(a.y-.5));
+ float blend=smoothstep(.366,.49,edge);
+ if(a.z<=0.||a.z>=1.)blend=1.;
+ float closeLight=1.;
+ if(blend<1.)closeLight=lightVisibility(nearShade,a,cascadeRadius.x,slope,bias);
+ if(blend<=0.)return closeLight;
+ vec3 b=(sunProj*vec4(P,1.)).xyz*.5+.5;
+ float outside=max(abs(b.x-.5),abs(b.y-.5));
+ float distantLight=1.;
+ if(outside<.49&&b.z>0.&&b.z<1.){
+  distantLight=lightVisibility(shadeMap,b,cascadeRadius.y,slope,bias);
+  distantLight=mix(distantLight,1.,smoothstep(.405,.49,outside));
+ }
+ return mix(closeLight,distantLight,blend);
 }
 void main(){
  if(clipY>0.&&P.y<.085)discard;
+ if(lodBand.z!=0.){
+  float gate=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
+  if((gate>=lodKeep)==(lodBand.z>0.))discard;
+ }
  vec3 V=eye-P;float d=max(.001,length(V));V/=d;
  vec3 n=normalize(N);if(dot(n,V)<0.)n=-n;
  vec3 albedo=C;float spec=.032;float alpha=1.;
@@ -146,6 +187,7 @@ void main(){
   if(spray(U)<0.)discard;
   vec2 coord=vec2(U.x,1.-U.y);
   vec3 t=M==16?texture(flowers,coord).rgb:M==17?texture(leafTex,coord).rgb:M==19?texture(pineTex,coord).rgb:texture(grassTex,coord).rgb;
+  t=toSRGB(t);
   float l=dot(t,vec3(.21,.67,.12));
   float clouds=vnoise(world*.72);
   n=normalize(n*.34+vec3(.86*(U.x-.5),M==20?.82:.52,.93*(U.y-.5)));
@@ -153,7 +195,7 @@ void main(){
    albedo=t*mix(vec3(1.),C*vec3(1.04,1.14,1.12),.39);
    albedo*=.889+.117*clouds+.102*U.y;
    albedo=mix(albedo,C,.074);
-   n=normalize(vec3(n.x*.56,.77,n.z*.56)+.14*vec3(vnoise(P.xy*6.)-.5,.4,vnoise(P.yz*5.8)-.5));
+   n=normalize(.65*n+.63*normalize(N)+vec3(.24*(U.x-.5),.08,.24*(U.y-.5)));
   }else if(M==17){
    albedo=mix(C*(.30+l*1.63),t,C.r>C.g?.10:.56);
    albedo*=.76+.28*clouds+.13*U.y;
@@ -302,74 +344,108 @@ void main(){
   if(M==14)albedo*=.46+.89*atlas(world*.65,vec2(1,0));
   albedo*=.815+.29*vnoise(world*1.66)+.117*vnoise(world*17.)+.05*vnoise(world*65.);
  }
- // Linear radiance. Keep skylight, sun, transmitted light and local emitters independent.
- bool leaf=M==7||M==8||M==22||M==16||M==17||M==19||M==20;
- float lightV=max(dot(n,sun),0.);
- if(leaf)lightV=.15+.85*abs(dot(n,sun));
- float sunlit=shadow(n);
- float hemi=.5+.5*n.y;
- vec4 gi=probe(P+n*(leaf?.23:.59));
- vec3 skyEnergy=clamp(gi.rgb,0.,1.18);
- vec3 bounce=mix(vec3(.027,.044,.103),vec3(.214,.277,.372),day)*mix(.49,1.23,hemi);
- bounce+=vec3(.147,.104,.064)*(1.-hemi)*day;
- vec3 sunCol=mix(vec3(.38,.57,1.),mix(vec3(1.,.805,.574),vec3(1.,.43,.19),evening),day);
- vec3 ambient=vec3(.16,.144,.129)+.9*pow(max(skyEnergy,vec3(0.)),vec3(.84));
- if(leaf)ambient+=.08;
- float lampScatter=min(1.5,gi.a);
- vec3 lampColor=vec3(1.,.402,.106);
- vec3 envLight=skyIntegral(n);
- bounce=mix(bounce,vec3(.218,.232,.247)*envLight,.64*day);
- vec3 indirect=bounce*ambient*materialAO+lampColor*(.18+.53*(1.-day))*lampScatter;
- vec3 direct=sunCol*(.047+1.26*day)*lightV*sunlit*power;
- vec3 rho=pow(max(vec3(.0),albedo),vec3(2.16));
- vec3 color=rho*(indirect+direct);
- if(!leaf&&M!=5&&M!=18&&M!=9){
-  float rgh=M==13?.284+.29*patinaAge:M==3?.36:M==1?.48:M==12?.54:M==2?.65-.273*damp:.78;
-  vec3 H=normalize(sun+V);
-  float NV=max(dot(n,V),.024),NL=max(dot(n,sun),.001),NH=clamp(dot(n,H),.0,1.);
-  float VH=clamp(dot(V,H),0.,1.);
-  if(roughness>0.)rgh=roughness;
-  float a2=rgh*rgh*rgh*rgh;
-  float denom=NH*NH*(a2-1.)+1.;
-  float D=a2/(3.14159265*denom*denom);
-  float k=(rgh+1.)*(rgh+1.)*.125;
-  float G=(NV/(NV*(1.-k)+k))*(NL/(NL*(1.-k)+k));
-  float metal=M==13?.78-.53*patinaAge:0.;
-  vec3 baseF=mix(vec3(.031),rho,metal);
-  vec3 F=baseF+(1.-baseF)*pow(1.-VH,5.);
-  vec3 specular=D*G*F/(4.*NV*NL);
-  vec3 pathLight=sunCol*sunlit*power*(.087+2.9*day);
-  color+=min(vec3(1.4),specular)*NL*pathLight*.83;
-  float skyF=pow(1.-NV,5.);
-  vec3 reflection=mix(horizon,skyTint,max(0.,reflect(-V,n).y));
-  vec3 env=specEnv(reflect(-V,n),rgh);
-  vec3 coat=mix(baseF,vec3(1.),skyF);
-  color+=coat*skyEnergy*materialAO*mix(reflection*reflection,env,.75*day)*(.084+.42*metal+.28*damp)*(1.-.56*rgh);
- }
- if(P.z>0.&&P.z<109.&&abs(P.x)<12.){
-  float base=1.-smoothstep(.0,.69,P.y);
-  float ao=1.-smoothstep(.25,.93,length(vec2(abs(P.x)-3.4,P.z-72.)));
-  color*=1.-base*(.17*ao+.072*(1.-abs(n.y)));
- }
+ // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
+ const float invPi = .31830988618;
+ bool bloomCard = M==16 || M==26;
+ bool leaf = M==7 || M==8 || M==22 || M==17 || M==19 || M==20 || M==27 || bloomCard;
+ bool redLacquer = (M==1 || M==12) && C.r>.54 && C.r>2.03*C.g;
+ vec3 geomN = normalize(N);
+ if(dot(geomN,V)<0.) geomN = -geomN;
+ if(M==16) n = normalize(mix(n,geomN,.34));
+ vec3 rho = fromSRGB(clamp(albedo,0.,1.));
+ float sunlit = shadow(leaf && dot(geomN,sun)<0. ? -geomN : geomN);
+ vec3 sunCol = mix(vec3(.44,.59,1.),mix(vec3(1.,.923,.804),vec3(1.,.532,.247),evening),day);
+ float sunEnergy = mix(.049,1.39-.37*evening,day)*power;
+ vec3 sunRadiance = sunCol*(sunEnergy/invPi)*sunlit;
+ float nl = dot(n,sun), front = max(0.,nl), nv = clamp(dot(n,V),.025,1.);
+ float upward = .5+.5*n.y;
+ vec4 gi = probe(P+geomN*(leaf?.14:.30));
+ vec3 skyAccess = .18+.82*pow(clamp(gi.rgb,vec3(0.),vec3(1.12)),vec3(.76));
+ float ao = clamp(materialAO,.08,1.);
+ vec3 skyDiffuse = skyIntegral(n);
+ vec3 ground = vec3(.142,.114,.088)*(1.-upward);
+ vec3 daylightDiffuse = vec3(.067,.075,.087)+ground+skyDiffuse*vec3(.28,.284,.30);
+ daylightDiffuse *= mix(vec3(1.),vec3(1.04,.82,.78),evening*.8);
+ vec3 nocturnal = vec3(.029,.047,.097)*(.50+.50*upward);
+ vec3 indirect = mix(nocturnal,daylightDiffuse,day)*skyAccess*ao;
+ float lampScatter = clamp(gi.a,0.,1.5);
+ vec3 lampColor = vec3(1.,.424,.134);
+ indirect += lampColor*lampScatter*(.054+.54*(1.-day))*ao;
+ float metal = M==13 ? mix(.91,.035,smoothstep(.04,.87,patinaAge)) : 0.;
+ float rgh = roughness>0. ? roughness : M==13 ? .29+.39*patinaAge :
+             M==3 ? .49 : M==25 ? .83 : M==2 ? .74 : leaf ? .68 : .67;
+ if(redLacquer) rgh = clamp(rgh*.79,.31,.59);
+ if(M==2) rgh = mix(rgh,.32,.58*damp);
+ vec3 dnx=dFdx(n), dny=dFdy(n);
+ float variance = min(.1,.12*(dot(dnx,dnx)+dot(dny,dny)));
+ float a2 = clamp(rgh*rgh*rgh*rgh+variance,.0025,1.);
+ vec3 f0 = mix(vec3(leaf?.026:.039),rho,metal);
+ vec3 kd = (1.-metal)*(1.-f0)*rho;
+ vec3 color = kd*indirect;
  if(leaf){
-  float transmission=.25*pow(max(dot(-V,sun),0.),5.)+.035;
-  color+=rho*day*transmission*sunCol*(.63+.37*sunlit);
-  color+=rho*sunCol*sunlit*day*pow(max(0.,dot(-V,normalize(sun+n*.29))),3.)*(M==8?.46:.22);
-  if(M==16)color*=.87+.15*vnoise(P.xz*3.+P.y*.68)+.11*vnoise(world*13.);
+  // Lit and transmitted sides share energy. Thin petals keep a cool skylight in tree shade.
+  float back = max(-nl,0.);
+  float phase = pow(max(0.,dot(-V,sun)),5.);
+  float through = bloomCard ? .58 : .38;
+  vec3 filterColor = bloomCard ? vec3(1.,.90,.91) : vec3(.79,1.,.58);
+  float wrap = max(0.,1.-abs(nl))*(bloomCard?.16:.095);
+  vec3 scatter = filterColor*(through*back+phase*(.18+.56*back));
+  color += kd*sunRadiance*invPi*(front*(bloomCard?.86:.94)+wrap+scatter);
+  vec3 transmittedSky = skyIntegral(-n)*vec3(.242,.26,.29);
+  color += rho*filterColor*day*ao*(transmittedSky*skyAccess*through+.036);
+ }else if(M!=5 && M!=18 && M!=9){
+  // GGX with height-correlated Smith visibility and a roughness-filtered sky reflection.
+  vec3 hSun = normalize(sun+V);
+  float nh = clamp(dot(n,hSun),0.,1.), vh = clamp(dot(V,hSun),0.,1.);
+  float den = nh*nh*(a2-1.)+1.;
+  float D = a2*invPi/(den*den);
+  float gv = front*sqrt(nv*nv*(1.-a2)+a2);
+  float gl = nv*sqrt(front*front*(1.-a2)+a2);
+  float vis = .5/max(.0001,gv+gl);
+  vec3 F = f0+(1.-f0)*pow(1.-vh,5.);
+  color += sunRadiance*front*(rho*(1.-metal)*(1.-F)*invPi+D*vis*F);
+  vec3 r = reflect(-V,n);
+  vec3 env = specEnv(r,rgh);
+  vec4 fit = rgh*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);
+  float a004 = min(fit.x*fit.x,exp2(-9.28*nv))*fit.x+fit.y;
+  vec2 ab = vec2(-1.04,1.04)*a004+fit.zw;
+  vec3 dfg = max(f0*ab.x+ab.y,vec3(0.));
+  vec3 specAccess = skyAccess*mix(ao,1.,.27*(1.-rgh));
+  color += dfg*specAccess*mix(vec3(.022,.037,.081),env*.67,day);
  }
- vec4 distances=vec4(distance(lampA,P),distance(lampB,P),distance(lampC,P),distance(lampD,P));
- float lampLight=dot(max(1./(1.+distances*distances)-.04,vec4(0.)),vec4(1.));
- color+=rho*lampColor*lampLight*(.51+1.2*(1.-day))*(.971+.029*cos(time*4.6+P.x));
- if(M==4)color+=vec3(.191,.056,.014)*(1.-day)+vec3(.026,.021,.016)*day;
+ // Local lanterns light the actual receiving surfaces with a smooth finite range.
+ if(M!=5 && M!=9 && M!=18){
+  for(int j=0;j<4;j++){
+   vec3 center = j==0?lampA:j==1?lampB:j==2?lampC:lampD;
+   vec3 delta = center-P;
+   float d2 = dot(delta,delta);
+   if(d2>=36.)continue;
+   vec3 ldir = delta*inversesqrt(max(d2,.0001));
+   float fall = max(0.,1.-d2*d2/1296.);
+   float attenuation = fall*fall/(.28+d2);
+   float flicker = .973+.027*cos(time*4.6+center.x*3.7+center.z);
+   float localNL = dot(n,ldir);
+   vec3 response = kd*(max(0.,localNL)+(leaf?.36*max(-localNL,0.):0.));
+   if(!leaf && localNL>0.){
+    vec3 halfDir = normalize(V+ldir);
+    float localNH = clamp(dot(n,halfDir),0.,1.);
+    float la2 = min(1.,a2+.025/(.16+d2));
+    float den = localNH*localNH*(la2-1.)+1.;
+    float lv = localNL*sqrt(nv*nv*(1.-la2)+la2);
+    float ll = nv*sqrt(localNL*localNL*(1.-la2)+la2);
+    vec3 lampF = f0+(1.-f0)*pow(1.-clamp(dot(V,halfDir),0.,1.),5.);
+    response += lampF*(la2*localNL*.5/(den*den*max(.0001,lv+ll)));
+   }
+   color += response*lampColor*attenuation*flicker*(.15+1.51*(1.-day));
+  }
+ }
+ if(M==4) color += rho*lampColor*(1.-day)*(.047+.24*lampScatter);
  if(M==5){
-  float k=.86+.15*vnoise(world*30.)+.048*sin(P.y*124.);
-  k*=.46+.54*max(0.,dot(n,V));
-  color=rho*k*(2.74-2.24*day+.082*sin(P.x*5.+time*5.)+.062*sin(time*17.))+vec3(.088,.039,.014);
+  float fiber = .88+.15*vnoise(world*30.)+.039*sin(P.y*124.);
+  float flicker = 1.+.042*sin(P.x*5.+time*5.)+.021*sin(time*17.);
+  color = rho*fiber*flicker*(.63+.37*nv)*mix(3.45,.63,day)+lampColor*.034;
  }
- // Film shoulder with a low-luminance linear toe. Preserve subtle variation in white blossoms.
- color=max(color,vec3(0.));
- color*=mix(1.075,.93,smoothstep(.18,.86,day));
- color=pow((color*(1.63*color+.255))/(color*(1.56*color+.783)+.225),vec3(.466));
+ color = max(color,vec3(0.));
  if(M==9){
   vec2 p=P.xz;
   float a=vnoise(p*2.7+time*vec2(.16,-.24))-.5;
@@ -379,18 +455,30 @@ void main(){
   W=normalize(W+vec3(.022*sin(p.x*8.33+p.y*3.1+time*1.19),0.,.016*cos(p.y*8.2-p.x*3.3+time*.875)));
   float f=pow(1.-clamp(dot(W,V),0.,1.),3.);
   vec4 clip=viewProj*vec4(P,1.);vec2 screenUV=clip.xy/clip.w*.5+.5;
-  vec3 reflected=texture(mirrorTex,clamp(vec2(screenUV.x,1.-screenUV.y)+W.xz*.37,.001,.999)).rgb;
-  if(abs(P.y-.08)>.35)reflected=horizon;
-  color=mix(vec3(.044,.237,.214)*(.33+.62*day)*(.67+.33*sunlit),reflected,.43+.53*f);
-  color+=pow(max(dot(W,normalize(V+sun)),0.),470.)*sunCol*.84+wave*.035;
-  alpha=.69+.284*f;
+  vec3 reflected=texture(mirrorTex,clamp(vec2(screenUV.x,1.-screenUV.y)+W.xz*.21,.001,.999)).rgb/bufferScale;
+  if(abs(P.y-.08)>.35)reflected=fromSRGB(horizon);
+  float dz=texture(pineTex,screenUV).r;
+  float column=max(0.,.075/(1.-dz*(1.-.075/430.))-clip.w);
+  vec2 bendUV=clamp(screenUV+W.xz*.145*smoothstep(.0,1.3,column),.001,.999);
+  float testDepth=texture(pineTex,bendUV).r;
+  if(testDepth<=gl_FragCoord.z)bendUV=screenUV;
+  vec3 submerged=texture(leafTex,bendUV).rgb/bufferScale;
+  vec3 absorb=exp(-min(column,8.)*vec3(.71,.275,.29));
+  vec3 scattering=vec3(.018,.084,.068)*(.12+.88*day)*(.5+.5*sunlit);
+  color=mix(submerged*absorb+scattering*(1.-absorb),reflected,.055+.89*f);
+  color+=pow(max(dot(W,normalize(V+sun)),0.),550.)*sunCol*2.64*sunlit*day;
+  float impact=distance(P.xz,vec2(19.,25.));
+  float foam=(1.-smoothstep(.25,2.0,impact))*(.54+.52*fbm(P.xz*6.+time*.7));
+  color=mix(color,vec3(.73,.82,.84)*(.18+.82*day),foam);
+  alpha=smoothstep(.0,.19,column)*.975;
  }
  if(M==18){
    float trees=fbm(vec2(P.x+P.z*.6,P.y*.42)*.45);
-   color=albedo*(.28+.68*day)*(.79+trees*.34);
-   color=mix(color,horizon,.25*(1.-smoothstep(1.,26.,P.y)));
+   color=fromSRGB(albedo)*(.055+.84*day)*(.79+trees*.34);
+   color=mix(color,fromSRGB(horizon),.25*(1.-smoothstep(1.,26.,P.y)));
  }
- float extinction=1.-exp(-d*(.00287+.0026*evening)-max(0.,d-43.)*.0044);
+ float density=exp(-.034*max(0.,(eye.y+P.y)*.5))*(.00178+.0033*evening);
+ float extinction=1.-exp(-d*density-max(0.,d-59.)*.00293);
  if(quality>1.5&&M!=18&&M!=9&&day>.15&&d>2.){
   vec3 ray=eye-P;float shafts=0.;
   for(int j=0;j<4;j++){
@@ -403,33 +491,99 @@ void main(){
  if(M==18)extinction*=.79;
  else extinction=max(extinction,smoothstep(.79,1.,d/(quality<.5?87.:quality<1.5?126.:quality<2.5?166.:218.)));
  color=mix(color,fogColor(-V),sat(extinction));
- frag=vec4(color,alpha);
+ frag=vec4(color*bufferScale,alpha);
 }`;
 const screenVS=`#version 300 es
 out vec2 coord;
 void main(){coord=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(coord*2.-1.,.999999,1.);}`;
 const skyFS=shaderHead+`
 in vec2 coord;out vec4 frag;
+uniform highp sampler2DArray skyline;
+
+// Equirectangular upper hemisphere. Overlap the outer six percent of each
+// photograph. Use the short longitude derivative across the atan seam.
+vec4 skyStrip(float layer, vec2 uv) {
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  dx.x=(dx.x-floor(dx.x+.5))*.94;
+  dy.x=(dy.x-floor(dy.x+.5))*.94;
+  vec2 p=vec2(fract(uv.x)*.94,clamp(uv.y,.002,.998));
+  vec4 s=textureGrad(skyline,vec3(p,layer),dx,dy);
+  if(p.x<.06){
+    vec4 endCap=textureGrad(skyline,vec3(p.x+.94,p.y,layer),dx,dy);
+    s=mix(endCap,s,smoothstep(0.,.06,p.x));
+  }
+  return s;
+}
+
 void main(){
- vec2 st=coord*2.-1.;
- vec3 D=normalize(forward+zoom*(st.x*aspect*rightDir+st.y*topDir));
- float u=max(D.y,0.),s=max(0.,dot(D,sun));
- vec3 c=mix(horizon,skyTint,pow(smoothstep(0.,.92,u),.53));
- if(u>0.){
- vec2 uv=D.xz/(u+.11)*1.45+time*vec2(.012,.004);
- float m=fbm(uv)+.125*fbm(uv*4.)+.051*fbm(uv*15.);
- float cloud=smoothstep(.545,.8,m)*smoothstep(0.,.17,u);
- c=mix(c,mix(vec3(.22,.23,.39),vec3(.79,.82,.84)+.24*smoothstep(.5,.77,m),day)+vec3(.16,.02,.01)*evening,cloud*.88);
- vec2 p=D.xz/(D.y+.28)*366.;
- c+=smoothstep(.993,1.,hash(floor(p)))*(1.-day)*(1.-smoothstep(.07,.34,length(fract(p)-.5)))*.98;
- }
- c+=mix(vec3(.56,.7,1.),vec3(1.,.72,.36),day)*(.22*pow(s,10.)+.50*pow(s,96.)+smoothstep(.9994,.99965,s));
- frag=vec4(c,1.);
-}`;
+  vec2 xy=(coord*2.-1.)*vec2(aspect,1.)*zoom;
+  vec3 ray=normalize(forward+rightDir*xy.x+topDir*xy.y);
+  float h=max(0.,ray.y);
+  float az=atan(ray.x,-ray.z+1.e-7)*.1591549431+.5;
+  float v=1.-asin(min(h,1.))*.6366197724;
+  float mu=clamp(dot(ray,sun),0.,1.);
+  float dusk=evening*smoothstep(.025,.69,day);
+  float night=1.-day;
+  float skyAz=az+time*.00022+.00073*wind.x;
+  float warp=sin(6.2831853*az+time*.014)*.003+wind.y*.0014;
+  vec2 movingSky=vec2(skyAz,v+warp*(1.-h));
+  vec3 noon=skyStrip(0.,movingSky).rgb;
+  vec3 twilight=skyStrip(1.,movingSky+vec2(.083,0.)).rgb;
+  vec3 stars=skyStrip(2.,vec2(az,v)).rgb;
+  vec3 air=fromSRGB(horizon);
+  vec3 sky=mix(stars*1.24,noon*1.42,day);
+  sky=mix(sky,twilight*(.87+.48*mu),dusk);
+  // Fade the pinched zenith into the local scattered skylight.
+  sky=mix(sky,fromSRGB(skyTint)*1.26,smoothstep(.959,1.,h));
+  vec2 cloudUV=ray.xz/(h+.136)*1.27+time*vec2(.0031,.0013)+wind*.007;
+  float veil=smoothstep(.49,.85,fbm(cloudUV)+.14*fbm(4.1*cloudUV));
+  veil*=smoothstep(.015,.22,h);
+  vec3 diffuseCloud=mix(vec3(.018,.026,.050),vec3(1.29,1.34,1.40),day);
+  diffuseCloud=mix(diffuseCloud,vec3(.86,.436,.298),dusk);
+  sky=mix(sky,diffuseCloud,veil*(.098+.068*night));
+  // Star positions remain on the celestial sphere as the cloud deck moves.
+  vec2 grid=ray.xz/(h+.34)*271.;
+  float seed=hash(floor(grid));
+  float point=1.-smoothstep(.05,.32,length(fract(grid)-.5));
+  sky+=vec3(.76,.84,1.)*smoothstep(.996,1.,seed)*point*night*night*
+       smoothstep(.06,.38,h)*(.57+.12*sin(time*.75+seed*411.))*(1.-veil*.75);
+  sky=mix(sky,air*(.90+.26*day),.55*(1.-smoothstep(.0,.143,h)));
+
+  // Solar radius 0.266 degrees. Use chord length to resolve the small disk
+  // at narrow focal lengths and antialias its perimeter at wide angles.
+  float chord=length(ray-sun);
+  float penumbra=max(.00033,.6*fwidth(chord));
+  float disk=1.-smoothstep(.00464-penumbra,.00464+penumbra,chord);
+  vec3 solarTint=mix(vec3(1.,.898,.721),vec3(1.,.448,.17),dusk);
+  float haze=.112*pow(mu,7.)+.328*pow(mu,68.)+.85*pow(mu,1240.);
+  sky+=solarTint*(haze+disk*14.)*(1.-.35*veil)*day*power;
+  sky+=vec3(.54,.65,1.)*(.018*pow(mu,22.)+.31*disk)*night*night;
+
+  // The nearer cedar belt shifts more strongly than the distant ridge.
+  // Project angles before sampling so looking up and reflections agree.
+  vec3 r=normalize(ray+(eye-vec3(0.,1.61,37.))/1150.);
+  vec3 f=normalize(ray+(eye-vec3(0.,1.61,37.))/490.);
+  float uR=atan(r.x,-r.z+1.e-7)*.1591549431+.5;
+  float uF=atan(f.x,-f.z+1.e-7)*.1591549431+.5;
+  vec4 hills=skyStrip(3.,vec2(2.*uR+.16,.825-2.22*r.y));
+  vec4 cedars=skyStrip(4.,vec2(5.*uF+.42,.79-4.53*f.y));
+  vec3 light=mix(vec3(.043,.074,.157),vec3(1.01,1.04,1.12),day);
+  light=mix(light,vec3(.84,.59,.52),dusk*.78);
+  vec3 mist=mix(air,sky,.17)+solarTint*(day*.074*pow(mu,7.));
+  vec3 mountain=mix(hills.rgb*light,mist,.36+.19*mu);
+  vec3 timber=mix(cedars.rgb*light,mist,.17+.097*mu);
+  float ridgeline=smoothstep(.27,.84,hills.a)*(1.-smoothstep(.168,.198,r.y));
+  float woodland=smoothstep(.22,.94,cedars.a)*(1.-smoothstep(.072,.139,f.y));
+  vec3 linearHDR=mix(sky,mountain,ridgeline);
+  linearHDR=mix(linearHDR,timber,woodland*.84);
+  frag=vec4(linearHDR*bufferScale,1.);
+}
+`;
 const postFS=shaderHead+`
 in vec2 coord;out vec4 frag;
+#include <tonemapping_pars_fragment>
 uniform vec3 solar;
-uniform sampler2D historyTex;
+uniform highp sampler2D historyTex;
 uniform float temporalWeight;
 float distAt(vec2 uv){float z=texture(depthMap,uv).r;return .075/(1.-z*(1.-.075/430.));}
 // Depth reconstructed in camera metres, positive Z forward. Pick the shorter
@@ -478,12 +632,13 @@ void main(){
    col+=textureLod(colorMap,st+o,.6).rgb;
   }col/=13.;
  }
+ col/=bufferScale;
  if(quality>.5){
   float visibility=ambientContact(st,d);
-  col*=mix(vec3(visibility),vec3(1.),vec3(.02,.045,.086));
-  vec3 g=textureLod(colorMap,st,3.6).rgb;
-  vec3 broad=textureLod(colorMap,st,5.22).rgb;
-  col+=max(g-.77,0.)*.131+max(broad-.76,0.)*.092;
+  col*=mix(vec3(visibility),vec3(1.),vec3(.12,.14,.17));
+  vec3 g=textureLod(colorMap,st,3.6).rgb/bufferScale;
+  vec3 broad=textureLod(colorMap,st,5.22).rgb/bufferScale;
+  col+=max(g-1.05,0.)*.076+max(broad-1.35,0.)*.048;
  }
  if(solar.z>0.&&quality>.5){
   float rays=0.;vec2 stepUV=(solar.xy-st)*.045;
@@ -491,12 +646,9 @@ void main(){
   for(int k=0;k<15;k++){uv+=stepUV;rays+=step(210.,distAt(uv));}
   col+=vec3(1.,.79,.54)*rays*.004*solar.z*day*max(0.,1.-distance(st,solar.xy));
  }
- col*=exposure;
- col=max(col,vec3(0.));col=col*(1.047-.071*col);
- col=mix(col,smoothstep(vec3(0.),vec3(1.),col),.113);
- col=mix(vec3(dot(col,vec3(.24,.66,.1))),col,.863);
- col*=1.-.24*dot(st-.5,st-.5);
- col+=.007*(hash(gl_FragCoord.xy)-.5);
+ col=max(vec3(0.),col*(1.-.16*dot(st-.5,st-.5)));
+ col=toSRGB(ACESFilmicToneMapping(col));
+ col+=.0039*(hash(gl_FragCoord.xy)-.5);
  if(temporalWeight>0.){
   vec3 old=texture(historyTex,st).rgb;
   float change=length(old-col);
@@ -513,4 +665,4 @@ void main(){vec4 s=viewProj*vec4(center.xyz,1.);s.z-=min(.006,.001*max(.0,s.w));
  gl_PointSize=clamp(center.w/(pixel.y*zoom*max(.2,s.w)),2.,340.);
  color=hue*(.84-.69*day)*(.94+.06*sin(time*5.+center.x))*(1.-smoothstep(32.,92.,s.w));}`;
 const glowFS=shaderHead+`in vec3 color;out vec4 frag;
-void main(){float l=distance(gl_PointCoord,vec2(.5));frag=vec4(color*exp(-9.*l)*(1.-smoothstep(.4,.5,l)),1.);}`;
+void main(){float l=distance(gl_PointCoord,vec2(.5));frag=vec4(fromSRGB(color)*bufferScale*exp(-9.*l)*(1.-smoothstep(.4,.5,l)),1.);}`;

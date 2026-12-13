@@ -39,7 +39,8 @@ function varyPlantChunks(m){
    }
  }
 }
-function renderer(canvas,gl,pictures=[]){
+function renderer(canvas,gl,pictures=[],T){
+ const film=filmPipeline(canvas,gl,T),baseTextures=[];
  const G=gl,B=G.ARRAY_BUFFER,F=G.FRAMEBUFFER;
  function program(v,f){
   let p=G.createProgram();for(let [code,type] of [[v,G.VERTEX_SHADER],[f,G.FRAGMENT_SHADER]]){
@@ -48,36 +49,52 @@ function renderer(canvas,gl,pictures=[]){
   }
   G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
   let loc={};for(let j=0;j<G.getProgramParameter(p,G.ACTIVE_UNIFORMS);j++){let u=G.getActiveUniform(p,j);loc[u.name]=[G.getUniformLocation(p,u.name),u.type]}
-  return v=>{G.useProgram(p);for(let k in loc){
+  const use=v=>{G.useProgram(p);for(let k in loc){
    let [l,t]=loc[k],a=v[k];if(a==null)continue;
    if(t===G.SAMPLER_2D||t===G.SAMPLER_3D||t===G.SAMPLER_2D_ARRAY)G.uniform1i(l,a);else if(t===G.FLOAT_MAT4)G.uniformMatrix4fv(l,false,a);
    else if(t===G.FLOAT_VEC3)G.uniform3fv(l,a);else if(t===G.FLOAT_VEC2)G.uniform2fv(l,a);else G.uniform1f(l,a)
   }}
+  use.fade=(a,b,c)=>{if(loc.lodBand)G.uniform3f(loc.lodBand[0],a,b,c)}
+  return use
  }
  for(let j=0;j<6;j++){
-  let texture=G.createTexture();G.activeTexture(G.TEXTURE0+4+j);G.bindTexture(G.TEXTURE_2D,texture);
-  G.texImage2D(G.TEXTURE_2D,0,G.RGBA,G.RGBA,G.UNSIGNED_BYTE,pictures[j]);
+  let texture=G.createTexture();baseTextures.push(texture);G.activeTexture(G.TEXTURE0+4+j);G.bindTexture(G.TEXTURE_2D,texture);
+  G.texImage2D(G.TEXTURE_2D,0,G.SRGB8_ALPHA8,G.RGBA,G.UNSIGNED_BYTE,pictures[j]);
   G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
   G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,G.LINEAR);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,G.LINEAR_MIPMAP_LINEAR);
   G.generateMipmap(G.TEXTURE_2D);
   let an=G.getExtension("EXT_texture_filter_anisotropic");if(an)G.texParameterf(G.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(G.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT),touchActive()?2:8))
  }
- const stack=G.createTexture(),bank=G.TEXTURE_2D_ARRAY;
- const handheld=touchActive(),mapSize=handheld?512:1024;
- G.activeTexture(G.TEXTURE0+11);G.bindTexture(bank,stack);
- const scratchCanvas=handheld?document.createElement('canvas'):null;
- if(handheld)scratchCanvas.width=scratchCanvas.height=mapSize;
- G.texStorage3D(bank,Math.log2(mapSize)+1,G.RGBA8,mapSize,mapSize,18);
+ const bank=G.TEXTURE_2D_ARRAY,handheld=touchActive()||coarse,mapSize=handheld?512:1024;
+ const af=G.getExtension("EXT_texture_filter_anisotropic");
  G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL,G.NONE);
- for(let i=0;i<18;i++){
-  let src=pictures[6+i];
-  if(handheld){scratchCanvas.getContext('2d').drawImage(src,0,0,mapSize,mapSize);src=scratchCanvas}
-  G.texSubImage3D(bank,0,0,0,i,mapSize,mapSize,1,G.RGBA,G.UNSIGNED_BYTE,src)
+ const fields=[];
+ function arrayMap(slot,images,srgb,dim,rows=dim,wrapY=true){
+   const target=G.createTexture();
+   fields.push([slot,target]);G.activeTexture(G.TEXTURE0+slot);G.bindTexture(bank,target)
+   G.texStorage3D(bank,Math.floor(Math.log2(dim))+1,srgb?G.SRGB8_ALPHA8:G.RGBA8,dim,rows,images.length)
+   const cv=document.createElement('canvas');cv.width=dim;cv.height=rows
+   let ctx
+   images.forEach((src,i)=>{
+    if(src.width!==dim||src.height!==rows){
+     ctx||=cv.getContext('2d')
+     ctx.clearRect(0,0,dim,rows);ctx.drawImage(src,0,0,dim,rows);src=cv
+    }
+    G.texSubImage3D(bank,0,0,0,i,dim,rows,1,G.RGBA,G.UNSIGNED_BYTE,src)
+   })
+   G.generateMipmap(bank)
+   G.texParameteri(bank,G.TEXTURE_MAG_FILTER,G.LINEAR)
+   G.texParameteri(bank,G.TEXTURE_MIN_FILTER,G.LINEAR_MIPMAP_LINEAR)
+   if(!wrapY)G.texParameteri(bank,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE)
+   if(af)G.texParameterf(bank,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(G.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT),handheld?2:8))
+   cv.width=1;cv.height=1
  }
- G.generateMipmap(bank);
- G.texParameteri(bank,G.TEXTURE_MAG_FILTER,G.LINEAR);G.texParameteri(bank,G.TEXTURE_MIN_FILTER,G.LINEAR_MIPMAP_LINEAR);
- let af=G.getExtension("EXT_texture_filter_anisotropic");
- if(af)G.texParameterf(bank,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(G.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT),handheld?2:8));
+ const scans=pictures.slice(6,24),tiles=pictures.slice(24,36),n=pictures[24].width
+ arrayMap(11,scans.filter((_,i)=>i%3!==0),false,mapSize)
+ arrayMap(13,scans.filter((_,i)=>i%3===0),true,mapSize)
+ arrayMap(14,tiles.filter((_,i)=>i%2===0),true,n)
+ arrayMap(15,tiles.filter((_,i)=>i%2!==0),false,n)
+ arrayMap(3,pictures.slice(36,41),true,n,n/2,false)
  const measured=G.createTexture();G.activeTexture(G.TEXTURE0+12);G.bindTexture(G.TEXTURE_2D,measured);
  G.texImage2D(G.TEXTURE_2D,0,G.RGB8,256,128,0,G.RGB,G.UNSIGNED_BYTE,readBytes(hdrField));
  G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
@@ -89,15 +106,15 @@ function renderer(canvas,gl,pictures=[]){
  for(let a of [G.TEXTURE_WRAP_R,G.TEXTURE_WRAP_T,G.TEXTURE_WRAP_S])G.texParameteri(G.TEXTURE_3D,a,G.CLAMP_TO_EDGE);
  for(let a of [G.TEXTURE_MIN_FILTER,G.TEXTURE_MAG_FILTER])G.texParameteri(G.TEXTURE_3D,a,G.LINEAR);
  G.activeTexture(G.TEXTURE0);
- const main=program(vertex,surfaceFS),shade=program(vertex,depthFS),sky=program(screenVS,skyFS),post=program(screenVS,postFS),halos=program(glowVS,glowFS);
- let lastStill=null,lastTouch=null,accumulated,historyPose,historyCount=0,sampleIndex=0;
- let target,reflection,sunlight,lastQ=-1,shadowCenter,shadowTime=-1;
+ const main=program(vertex,surfaceFS),shade=program(vertex,depthFS),sky=program(screenVS,skyFS),halos=program(glowVS,glowFS);
+ let lastStill=null,lastTouch=null,historyPose,historyCount=0,sampleIndex=0;
+ let target,reflection,sunlight,sunlightNear,nearVP,behind,lastQ=-1,shadowCenter,shadowTime=-1;
  function release(b){if(b){G.deleteTexture(b.color);G.deleteTexture(b.depth);G.deleteFramebuffer(b.fbo)}}
  function framebuffer(w,h,onlyDepth=false,mips=false){
   let fbo=G.createFramebuffer();G.bindFramebuffer(F,fbo);
   function tex(depth){
    let t=G.createTexture();G.bindTexture(G.TEXTURE_2D,t);
-   G.texImage2D(G.TEXTURE_2D,0,depth?G.DEPTH_COMPONENT24:G.RGBA8,w,h,0,depth?G.DEPTH_COMPONENT:G.RGBA,depth?G.UNSIGNED_INT:G.UNSIGNED_BYTE,null);
+   G.texImage2D(G.TEXTURE_2D,0,depth?G.DEPTH_COMPONENT24:film.fp16?G.RGBA16F:G.RGBA8,w,h,0,depth?G.DEPTH_COMPONENT:G.RGBA,depth?G.UNSIGNED_INT:film.fp16?G.HALF_FLOAT:G.UNSIGNED_BYTE,null);
    for(let k of [G.TEXTURE_WRAP_S,G.TEXTURE_WRAP_T])G.texParameteri(G.TEXTURE_2D,k,G.CLAMP_TO_EDGE);
    G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,depth?G.NEAREST:mips?G.LINEAR_MIPMAP_LINEAR:G.LINEAR);
    G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,depth?G.NEAREST:G.LINEAR);
@@ -117,16 +134,12 @@ function renderer(canvas,gl,pictures=[]){
   lastStill=shot4K;lastTouch=handheld;
   lastQ=quality;canvas.width=w;canvas.height=h;
   historyCount=0;historyPose=null;
-  if(accumulated)G.deleteTexture(accumulated);
-  accumulated=G.createTexture();bind(13,accumulated);
-  let useTemporal=quality===3&&!handheld&&!shot4K;
-  G.texStorage2D(G.TEXTURE_2D,1,G.RGBA8,useTemporal?w:1,useTemporal?h:1);
-  for(let k of [G.TEXTURE_MAG_FILTER,G.TEXTURE_MIN_FILTER])G.texParameteri(G.TEXTURE_2D,k,G.LINEAR);
-  G.activeTexture(G.TEXTURE0);
-  [target,reflection,sunlight].forEach(release);target=framebuffer(w,h,false,true);
+  [reflection,sunlight,sunlightNear,behind].forEach(release);
+  target=film.resize(w,h,quality===3&&!handheld&&!shot4K);
+  behind=null;G.activeTexture(G.TEXTURE0);
   let scale=(handheld?[.21,.30,.36,.47]:[.25,.33,.48,.69])[quality];reflection=framebuffer(Math.max(2,Math.round(w*scale)),Math.max(2,Math.round(h*scale)));
   let n=Math.min(G.getParameter(G.MAX_TEXTURE_SIZE),(handheld?[640,960,1536,2048]:[896,1536,2560,4096])[quality]);
-  sunlight=framebuffer(n,n,true);shadowTime=-1;lastReflect=-100
+  sunlight=framebuffer(n,n,true);sunlightNear=framebuffer(n,n,true);shadowTime=-1;lastReflect=-100
  }
  function send(data,buf,stream=false){buf=buf||G.createBuffer();G.bindBuffer(B,buf);G.bufferData(B,data,stream?G.STREAM_DRAW:G.STATIC_DRAW);return buf}
  // Pack unit normals as signed normalized bytes and texture coordinates in binary16.
@@ -248,6 +261,8 @@ function renderer(canvas,gl,pictures=[]){
    // Combine the visible subregions per model and detail level into contiguous instance draws.
    // Keep separate buffers for the main view, the mirror and the light projection.
    let passId=depth?1:mir?2:0,nearList=[],farList=[],mobile=quality<2;
+   const cutoff=m.range*[.5,.66,1,1.31][quality],fade=!depth&&!mir&&m.near!==m.far&&m.far.count&&m.range>=25;
+   const width=Math.min(5,cutoff*.12);
    for(let d of m.chunks.values()){
     if(!visible(d,m.range<25?9:15,Math.min(far,m.cull)))continue;
     let length=hyp(d.x-x,d.z-z);
@@ -255,7 +270,10 @@ function renderer(canvas,gl,pictures=[]){
     if(length>m.cull+9||((depth||mir)&&m.range<25&&length>[19,25,39,54][quality]))continue;
     let high=length<m.range*[.5,.66,1,1.31][quality]*(depth||mir?(mobile?.34:.65):1);
     if(m.range===9.5&&((depth||mir)||mobile&&length>4.8))high=false;
-    if(high||m.far===m.near)nearList.push(d);else if(m.far.count)farList.push(d)
+    if(fade){
+     if(length<cutoff+width+12.74)nearList.push(d);
+     if(length>cutoff-width-12.74)farList.push(d)
+    }else if(high||m.far===m.near)nearList.push(d);else if(m.far.count)farList.push(d)
    }
    const sendList=(list,model,key)=>{
     if(!list.length||!model.count)return;
@@ -269,10 +287,12 @@ function renderer(canvas,gl,pictures=[]){
      let buf=send(scratch.subarray(0,count),slot?.buf,true);
      slot=m.batch[key]={list,buf,count:count/9}
     }
+    if(fade)main.fade(cutoff-width,cutoff+width,model===m.near?1:-1);
     mesh(model);G.bindBuffer(B,slot.buf);attr(4,4,0,36,false,1);attr(5,2,16,36,false,1);attr(6,3,24,36,false,1);
     G.drawArraysInstanced(G.TRIANGLES,0,model.count,slot.count);draws++;tris+=model.count*slot.count/3
    };
-   sendList(nearList,m.near,2*passId);sendList(farList,m.far,2*passId+1)
+   sendList(nearList,m.near,2*passId);sendList(farList,m.far,2*passId+1);
+   if(fade)main.fade(0,0,0)
   }
   defaults()
  }
@@ -293,6 +313,11 @@ function renderer(canvas,gl,pictures=[]){
  let shadowHr=-100,lastVP,lastReflect=-100,oldAngle=0,oldPitch=0,oldPosition,oldHour=-5;
  function frame(cam,t,dt){
   size();draws=tris=0;
+  G.bindVertexArray(null)
+  baseTextures.forEach((tex,i)=>bind(4+i,tex))
+  bind(12,measured);G.activeTexture(G.TEXTURE0+10);G.bindTexture(G.TEXTURE_3D,irradiance)
+  for(const [key,tex] of fields){G.activeTexture(G.TEXTURE0+key);G.bindTexture(bank,tex)}
+  G.disable(G.CULL_FACE);G.activeTexture(G.TEXTURE0);
   lights.length=baseLights;moving.size=0;live=moving;
   for(let p of doors)slide(p);for(let fn of updates)fn(t,dt);
   live=null;upload(moving,true);
@@ -311,17 +336,40 @@ function renderer(canvas,gl,pictures=[]){
      for(let i=0;i<16;i+=4){v.viewProj[i]+=dx*v.viewProj[i+3];v.viewProj[i+1]+=dy*v.viewProj[i+3]}
     }
   }else historyCount=0;
-  let base={historyTex:13,temporalWeight:historyCount/(historyCount+1),...skyState,time:t,wind:[cos(angle)*intensity,sin(angle)*intensity],quality,power,exposure,focus,aperture,pixel:[1/canvas.width,1/canvas.height],shadeMap:0,mirrorTex:1,colorMap:2,depthMap:3,clipY:0};
+  let base={bufferScale:film.bufferScale,skyline:3,scanColor:13,finishColor:14,finishDetail:15,lodBand:[0,0,0],temporalWeight:historyCount/(historyCount+1),...skyState,time:t,wind:[cos(angle)*intensity,sin(angle)*intensity],quality,power,exposure,focus,aperture,pixel:[1/canvas.width,1/canvas.height],shadeMap:0,mirrorTex:1,colorMap:2,depthMap:3,clipY:0};
   let closest=lights.slice(0,baseLights).map(l=>[l.x,l.y,l.z]).sort((a,b)=>dot(sub(a,p),sub(a,p))-dot(sub(b,p),sub(b,p)));
   Object.assign(base,{lampA:closest[0],lampB:closest[1],lampC:closest[2],lampD:closest[3],surfaceAtlas:4,flowers:5,leafTex:6,pineTex:7,grassTex:8,wearAtlas:9,lightField:10,scanMap:11,fieldLight:12});
   for(let j=0;j<4;j++)bind(j,null);
   G.disable(G.BLEND);G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);
-  if(shadowTime<0||abs(shadowHr-hour)>.11||Math.abs(t-shadowTime)>[.24,.15,.085,.035][quality]||hyp(p[0]-shadowCenter[0],p[2]-shadowCenter[2])>8){
-   shadowTime=t;shadowHr=hour;shadowCenter=[p[0],Math.min(p[1],21),p[2]];
-   let f=mul(sun,-1),r=unit(cross(f,up)),u=cross(r,f);lastVP=basis(shadowCenter,f,r,u,[18,25,33,37][quality],1,true);
-   start(sunlight);shade({...v,...base,viewProj:lastVP});G.enable(G.POLYGON_OFFSET_FILL);G.polygonOffset(1.8,3.);pass(v,true);G.disable(G.POLYGON_OFFSET_FILL)
+  const outerRadius=[18,25,33,37][quality],innerRadius=[7.2,9.5,12.8,15.5][quality];
+  const lightY=Math.min(p[1],21);
+  if(shadowTime<0||!nearVP||shot4K||abs(shadowHr-hour)>.075||abs(t-shadowTime)>[.24,.15,.085,.035][quality]||
+    hyp(p[0]-shadowCenter[0],lightY-shadowCenter[1],p[2]-shadowCenter[2])>innerRadius*.24){
+   shadowTime=t;shadowHr=hour;shadowCenter=[p[0],lightY,p[2]];
+   const f=mul(sun,-1),r=unit(cross(f,up)),u=cross(r,f);
+   // Snap the projection in light space, independently on each map's texel grid.
+   function lightMatrix(center,radius,map){
+    const matrix=basis(center,f,r,u,radius,1,true);
+    matrix[12]=Math.round(matrix[12]*map.w*.5)*2/map.w;
+    matrix[13]=Math.round(matrix[13]*map.h*.5)*2/map.h;
+    return matrix
+   }
+   const wide=lightMatrix(shadowCenter,outerRadius,sunlight);
+   const ahead=innerRadius*.45;
+   nearVP=lightMatrix([p[0]+v.forward[0]*ahead,lightY,p[2]+v.forward[2]*ahead],innerRadius,sunlightNear);
+   G.enable(G.POLYGON_OFFSET_FILL);
+   G.polygonOffset(1.1,2);
+   // The depth pass reads lastVP when testing each caster's bounding box.
+   for(const [map,projection] of [[sunlightNear,nearVP],[sunlight,wide]]){
+    lastVP=projection;
+    start(map);shade({...v,...base,viewProj:projection});pass(v,true)
+   }
+   G.disable(G.POLYGON_OFFSET_FILL);
   }
-  base.sunProj=lastVP;bind(0,sunlight.depth);
+  base.sunProj=lastVP;base.nearProj=nearVP;base.nearShade=2;
+  base.cascadeRadius=[innerRadius,outerRadius];
+  // The post pass uses unit 2 for the scene colour, including on cached frames.
+  bind(0,sunlight.depth);bind(2,sunlightNear.depth);
   let m={...base,...cameraAt(p,yaw,pitch,fov,true),clipY:1};
   const facingPond=-p[0]*v.forward[0]+(37-p[2])*v.forward[2];
   if((facingPond> -10&&hyp(p[0],p[2]-37)<83||shot4K)&&
@@ -330,13 +378,21 @@ function renderer(canvas,gl,pictures=[]){
   }
   bind(1,reflection.color);v={...v,...base};
   scene(v,target,false);
-  G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);G.depthMask(false);single(wet);G.depthMask(true);
+  // Resolve opaque colour and depth before water to avoid texture feedback.
+  if(wet&&testFrustum(v.viewProj)(wet.box)){
+   if(!behind){
+    G.activeTexture(G.TEXTURE0+6);behind=framebuffer(target.w,target.h)
+   }
+   G.bindFramebuffer(G.READ_FRAMEBUFFER,target.fbo);G.bindFramebuffer(G.DRAW_FRAMEBUFFER,behind.fbo)
+   G.blitFramebuffer(0,0,target.w,target.h,0,0,target.w,target.h,G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT,G.NEAREST)
+   G.bindFramebuffer(F,target.fbo);bind(6,behind.color);bind(7,behind.depth)
+   G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);G.depthMask(false);single(wet);G.depthMask(true)
+   bind(6,baseTextures[2]);bind(7,baseTextures[3])
+  }
   spots(v);G.disable(G.BLEND);G.disable(G.DEPTH_TEST);
-  start(null);bind(2,target.color);G.generateMipmap(G.TEXTURE_2D);bind(3,target.depth);
+  start(null);bind(2,target.color);G.generateMipmap(G.TEXTURE_2D);
   let z=dot(sun,v.forward),k=.5/Math.max(z,.02)/v.zoom;
-  post({...v,solar:[.5+dot(sun,v.rightDir)*k/v.aspect,.5+dot(sun,v.topDir)*k,clamp(z)]});
-  G.drawArrays(G.TRIANGLES,0,3);
-  if(temporal){bind(13,accumulated);G.copyTexSubImage2D(G.TEXTURE_2D,0,0,0,0,0,canvas.width,canvas.height)}
+  film.present({...v,solar:[.5+dot(sun,v.rightDir)*k/v.aspect,.5+dot(sun,v.topDir)*k,clamp(z)]},temporal);
   return {draws,tris:Math.round(tris)}
  }
  return frame
