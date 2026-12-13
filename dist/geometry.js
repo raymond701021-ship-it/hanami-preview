@@ -21,7 +21,8 @@ function advanceDoor(p,dt){
  if(!p.open&&inDoor&&p.k>.65)p.act.fn();
  p.k=clamp(p.k+(p.open?1:-1)*dt*1.75);b.on=p.k<.65;
 }
-function slide(p){
+function slide(p,dt=0){
+ if(dt>0)advanceDoor(p,dt);
  const {x,y,z,w,h,a}=p;
  let t=p.k*p.k*(3-2*p.k);
  for(let s of [-1,1]){

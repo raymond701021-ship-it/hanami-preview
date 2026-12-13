@@ -15,6 +15,30 @@ function daylight(hour){
  const cm=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
  return {sun,day,evening,skyTint:cm(cm([.038,.067,.174],[.247,.47,.655],day),[.37,.31,.61],evening*.82),horizon:cm(cm([.159,.225,.36],[.838,.868,.9],day),[1,.602,.409],evening*.86)}
 }
+// Size, orientation and leaf tone vary independently of terrain generation.
+// Stable source coordinates ensure high and low geometry stay registered.
+function varyPlantChunks(m){
+ const mats=new Set()
+ for(const d of new Set([m.near,m.far])){
+   if(!d?.u)continue
+   for(let i=8;i<d.size;i+=9)mats.add(d.u[i]>>>24)
+ }
+ const crown=mats.has(16),low=mats.has(20)
+ if(!crown&&!low)return
+ for(const chunk of m.chunks.values()){
+   const a=chunk.data
+   for(let i=0;i<a.length;i+=9){
+    const x=a[i],z=a[i+2]
+    if(!(hyp(x,z-72)<20||hyp(x,z-8)<21||hyp(x+55,z-33)<22))continue
+    const r=rng(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))
+    const angle=(r()-.5)*(low?1.46:.42),c=cos(angle),s=sin(angle),a0=a[i+4],a1=a[i+5]
+    a[i+4]=c*a0-s*a1;a[i+5]=c*a1+s*a0
+    a[i+3]*=1+(r()-.5)*(crown?.145:.39)
+    const v=.91+r()*.15
+    a[i+6]*=v;a[i+7]*=v*(.97+r()*.06);a[i+8]*=v*(.94+r()*.09)
+   }
+ }
+}
 function renderer(canvas,gl,pictures=[]){
  const G=gl,B=G.ARRAY_BUFFER,F=G.FRAMEBUFFER;
  function program(v,f){
@@ -174,7 +198,7 @@ function renderer(canvas,gl,pictures=[]){
  // Compact each cell as soon as geometry generation is complete.
  for(let d of cells.values())compact(d);
  let scratch=new Float32Array(65536);
- for(let m of models){m.batch=[];upload(m.near);upload(m.far);for(let d of m.chunks.values()){
+ for(let m of models){varyPlantChunks(m);m.batch=[];upload(m.near);upload(m.far);for(let d of m.chunks.values()){
   d.box=chunkBounds(m,d.data);d.amount=d.data.length/9;d.data=new Float32Array(d.data)
  }}
  const moving=new MeshData(120000),baseLights=lights.length;

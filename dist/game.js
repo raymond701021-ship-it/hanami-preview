@@ -253,6 +253,32 @@ function arrive(){
  setView(...frame)
 }
 window.addEventListener('hashchange',arrive);
+// The atlas is generated once, then read locally. Runtime files are selected
+// before decoding so a phone never needs the desktop set in memory.
+function selectArtwork(all,handheld){
+ const core=all.slice(0,24)
+ if(all.length===24)return core
+ if(all.length!==62)throw Error('材質清單不一致')
+ const start=handheld?24:43
+ const extra=all.slice(start,start+19)
+ // 12 material layers, three skies and two horizontal landscape strips.
+ return core.concat(extra)
+}
+function loadArtwork(url){
+ return new Promise((resolve,reject)=>{
+  const img=new Image()
+  let retry=0
+  img.onload=()=>resolve(img)
+  img.onerror=()=>{
+   if(!url.startsWith('data:')&&retry++<2){
+    setTimeout(()=>{img.src=url+(url.includes('?')?'&':'?')+'retry='+retry},retry*550)
+    return
+   }
+   reject(Error('無法載入材質 '+url.slice(0,96)))
+  }
+  img.src=url
+ })
+}
 async function init(){
  try{
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
@@ -260,7 +286,7 @@ async function init(){
  if(!gl)throw Error('WebGL 2');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();problem(Error('繪圖記憶體不足，請重新整理並降低畫質'))});
  const step=msg=>new Promise(r=>{$('status').textContent=msg;requestAnimationFrame(()=>r())});
- const artwork=Promise.all(textureData.map(src=>new Promise((resolve,reject)=>{let img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('無法載入花木或木石材質'));img.src=src})));
+ const artwork=Promise.all(textureData.slice(0,24).map(loadArtwork));
  roads();await step('正在鋪設石階與參道');terrain();await step('正在架設迴廊與木造殿堂');temples();garden();
  await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();indexWorld();mapDraw();arrive();
  await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork);requestAnimationFrame(tick)
