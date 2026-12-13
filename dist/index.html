@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#232c29"><title>花見・神隱之境</title>
+<link rel="stylesheet" href="garden.css?v=5666f2e2e9"><link rel="stylesheet" href="touch.css?v=5666f2e2e9">
+<meta name="hanami-revision" content="5666f2e2e973728d4804a0b03f41264b28715f23"></head><body>
+<canvas id="scene" tabindex="0" aria-label="花見神社 3D 園區，拖曳轉向，使用 WASD 或左搖桿漫步"></canvas>
+<div id="hud">
+<header>
+<div class="brand"><div class="seal" aria-hidden="true">花<br>見</div><div><h1>神隱之境</h1><div id="location">拜殿</div></div></div>
+<nav>
+<button id="timeBtn" aria-label="時間與光線" title="時間與光線"><span id="dial"></span> <span id="clock">08:15</span></button>
+<button data-icon="tour" id="tour" aria-label="自動漫遊" title="自動漫遊 R"></button>
+<button data-icon="map" id="map" aria-label="園區地圖" title="園區地圖 M"></button>
+<button data-icon="camera" id="camera" aria-label="攝影模式" title="攝影模式 C"></button>
+<button data-icon="volume" id="volume" aria-label="環境音" title="環境音"></button>
+<button data-icon="menu" id="menu" aria-label="偏好設定" title="偏好設定"></button>
+</nav>
+</header>
+<div id="sight"></div><div id="hint" hidden></div>
+<div class="bottom">
+<div id="tips"><span><kbd>W A S D</kbd> 移動</span><span>拖曳轉向</span><span><kbd>Shift</kbd> 跑步</span><span><kbd>空格</kbd> 跳躍</span><span><kbd>E</kbd> 互動</span><span><kbd>M</kbd> 地圖</span></div>
+<div id="direction"><div id="orient"><i>北</i><b></b></div></div>
+</div>
+<div id="touch">
+<div id="pad"><div></div></div>
+<div id="acts"><button id="down" data-icon="lower" aria-label="降低鏡頭" hidden></button><button id="jump" aria-label="跳躍或抬高鏡頭" data-icon="jump"></button><button id="interact" data-icon="hand" aria-label="互動"></button></div>
+</div>
+<div id="tourNote" hidden>自動漫遊中　<button id="stop">回到步行</button></div>
+<div id="photoBar" hidden><button id="photoPanel">鏡頭參數</button><button id="shutter" data-icon="camera" aria-label="儲存 4K 相片"></button><button id="hide">隱藏介面</button></div>
+</div>
+<aside id="options" class="glass" hidden>
+<div class="panelHead"><h2 id="modeTitle">光影與設定</h2><button data-icon="close" id="closeOptions" aria-label="收起設定"></button></div>
+<section id="lens" hidden>
+<label>焦距 <output></output><input id="lensMM" type="range" min="14" max="100" step="1" value="32"></label>
+<label>對焦距離 <output></output><input id="focus" type="range" min="1" max="80" value="12"></label>
+<label>景深模糊 <output></output><input id="blur" type="range" min="0" max="8" step=".1" value="0"></label>
+</section>
+<div class="switches" id="hours"><button value="6.6">清晨</button><button value="10.5">白天</button><button value="17.7">黃昏</button><button value="21">夜晚</button></div>
+<label>時刻 <output></output><input id="hour" type="range" min="0" max="23.99" step=".01" value="8.25"></label>
+<label>曝光 <output></output><input id="exposure" type="range" min=".5" max="1.75" step=".01" value="1.02"></label>
+<label>光線強度 <output></output><input id="solar" type="range" min=".15" max="1.75" step=".01" value="1"></label>
+<label class="check"><input type="checkbox" id="cycle">自動日夜循環</label>
+<div class="separator"></div>
+<span class="small">渲染畫質</span><div class="switches" id="qualities"><button>低</button><button>中</button><button>高</button><button>極致</button></div>
+<label class="check"><input type="checkbox" id="perf">顯示即時效能</label>
+<button id="pan" class="bar">鎖定滑鼠視角</button>
+<button id="return" class="bar">回到參道入口</button>
+<details><summary>操作說明</summary><p>拖曳轉動視角，或鎖定滑鼠後直接轉向。WASD 移動，Shift 奔跑，空白鍵跳躍，E 開門與互動。M 地圖，R 漫遊，C 進出攝影，H 隱藏介面。</p><p>攝影時可穿越建築。空白鍵上升，Q 下降，滾輪變焦。快門以 3840 × 2160 嘗試輸出 PNG，實際尺寸依裝置而定。手機請用左搖桿與右側滑動，輕觸畫面可復原隱藏的介面。</p><p>石材、木板、林地及 HDRI 環境光選自 Poly Haven，採用 CC0 授權。</p></details>
+</aside>
+<div id="atlas" hidden>
+<article class="glass"><div class="panelHead"><h2>園區地圖</h2><span>選擇地點即可前往</span><button data-icon="close" id="exitMap" aria-label="關閉園區地圖"></button></div>
+<div id="mapContent"><div id="scrollmap"><svg viewBox="-101 -104 202 249" id="chart" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="神社園區方位圖"></svg></div>
+<div id="places"></div></div>
+</article></div>
+<div id="message" role="status" hidden></div><div id="stats" hidden></div>
+<div id="boot"><div class="seal">花<br>見</div><span>神隱之境</span><p id="status">正在鋪設參道</p></div>
+<script src="textures.js?v=5666f2e2e9"></script><script src="irradiance.js?v=5666f2e2e9"></script><script src="geometry.js?v=5666f2e2e9"></script><script src="scanbase.js?v=5666f2e2e9"></script><script src="scans.js?v=5666f2e2e9"></script><script src="land.js?v=5666f2e2e9"></script><script src="temples.js?v=5666f2e2e9"></script>
+<script src="garden.js?v=5666f2e2e9"></script><script src="botany.js?v=5666f2e2e9"></script><script src="nature.js?v=5666f2e2e9"></script>
+<script src="sound.js?v=5666f2e2e9"></script><script src="physics.js?v=5666f2e2e9"></script><script src="shaders.js?v=5666f2e2e9"></script>
+<script src="renderer.js?v=5666f2e2e9"></script><script src="sakura.js?v=5666f2e2e9"></script><script src="patina.js?v=5666f2e2e9"></script><script src="craft.js?v=5666f2e2e9"></script><script src="wild.js?v=5666f2e2e9"></script><script src="game.js?v=5666f2e2e9"></script><script src="touch.js?v=5666f2e2e9"></script>
+</body></html>
