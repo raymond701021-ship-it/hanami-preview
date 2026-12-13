@@ -79,7 +79,7 @@ function setMode(mode){
 }
 function hideUI(){modes.hidden=true;atlas.hidden=true;$('hud').hidden=!$('hud').hidden;$('stats').hidden=$('hud').hidden||!stats;$('message').hidden=true}
 function panel(){exitLock();atlas.hidden=true;modes.hidden=!modes.hidden}
-function interact(){if(!photo&&!auto){let a=nearest();if(a){a.fn();if(!a.label.includes('紙門'))chime(588)}else toast('靠近門扇、手水舍或池畔即可互動')}}
+function interact(){if(!photo&&!auto){let a=nearest();if(a){a.fn();if(!a.label.includes('紙門'))chime(588)}else toast('走近人物、門扇或池畔即可互動')}}
 function presentHour(v){hour=+v;$('hour').value=v;syncSliders()}
 const sliderDefs={lensMM:[v=>fov=2*Math.atan(18/v)*180/pi,' mm'],focus:[v=>focus=v,' m'],blur:[v=>aperture=v,''],hour:[v=>hour=v,''],exposure:[v=>exposure=v,'×'],solar:[v=>power=v,'×']};
 function syncSliders(){for(let k in sliderDefs){let a=$(k);a.previousElementSibling.textContent=k==='hour'?hourText(+a.value):a.value+sliderDefs[k][1]}}
@@ -191,8 +191,8 @@ function tick(now){
  let dt=lastTime?clamp((now-lastTime)*.001,0,.068):.016;lastTime=now;
  if(!atlas.hidden||document.hidden){requestAnimationFrame(tick);return}
  seconds+=dt;if(cycle)hour=(hour+dt/31)%24;
- let cam=lastCam=control(dt);
- if(!photo&&innerHeight>innerWidth){
+ let cam=lastCam=festival.advance(dt,seconds);
+ if(!photo&&!hanamiChat.id&&innerHeight>innerWidth){
    let ratio=innerWidth/innerHeight;
    cam.fov=Math.min(89,Math.max(cam.fov,2*Math.atan(.42/ratio)*180/pi));
  }
@@ -246,6 +246,24 @@ function setView(x,z,yaw,pitch,angle){
  $('lensMM').value=Math.round(18/Math.tan(angle*pi/360));syncSliders()
 }
 function arrive(){
+ const params=new URLSearchParams(location.search)
+ if(params.get('visit')==='stage'&&!params.has('shot')&&!location.hash){
+   const portrait=innerWidth<innerHeight
+   setView(0,portrait?119.11:117.78,0,portrait?-.11:-.154,portrait?83:38)
+   presentHour(params.get('time')==='night'?20.25:15)
+   return
+ }
+ const guest=hanamiCrowd.people.find(p=>p.id===params.get('visit'))
+ if(guest&&!params.has('shot')&&!location.hash){
+   // Arrival links position the walker at ground level; the ordinary E / hand
+   // control and line-of-sight checks are still required to begin chatting.
+   const a=guest.yaw,d=guest.role==='vendor'||guest.id==='m2'?1.98:1.69
+   setView(guest.x+sin(a)*d,guest.z+cos(a)*d,a,guest.role==='kid'?-.356:-.191,49)
+   player.yaw=Math.atan2(player.x-guest.x,player.z-guest.z)
+   presentHour(params.get('time')==='night'?20.25:8.25)
+   guest.awaiting=true
+   return
+ }
  const shot=reviewNumber();
  if(shot){
   const [,x,z,yaw,pitch,angle,h]=reviewViews[shot-1];
@@ -266,7 +284,7 @@ window.addEventListener('hashchange',arrive);
 function selectArtwork(all,handheld){
  const core=all.slice(0,24)
  if(all.length===24)return core
- if(all.length!==68)throw Error('材質清單不一致')
+ if(all.length!==70)throw Error('材質清單不一致')
  const start=handheld?24:45
  const extra=all.slice(start,start+21)
  // 12 material layers, three skies two landscape strips, blossom, grass, petals and orchard turf.
@@ -289,7 +307,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=441069e50f');
+ const T=await import('./vendor/three.module.js?v=57c9a73bf9');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
@@ -297,7 +315,7 @@ async function init(){
  const step=msg=>new Promise(r=>{$('status').textContent=msg;requestAnimationFrame(()=>r())});
  const artwork=Promise.all(selectArtwork(textureData,touchActive()||coarse).map(loadArtwork));
  roads();await step('正在鋪設石階與參道');terrain();await step('正在架設迴廊與木造殿堂');temples();garden();
- await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();indexWorld();mapDraw();arrive();
+ await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();indexWorld();festival.init();mapDraw();arrive();
  await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork,T);requestAnimationFrame(tick)
  }catch(e){problem(e)}
 }

@@ -36,6 +36,10 @@ function move(dx,dz,dt,run=false){
  function tryStep(x,z){
  let y=walk(x,z);if(y-p.y>.554||walk(p.x,p.z)-y>.84||blocked(x,z,Math.min(p.y,y)))return false;
  if(blocked(x,z,y))return false;
+ if(typeof festival!=='undefined'&&festival.visible){
+   if(hanamiCrowd.blockedByPerson(x,z))return false
+   if(hyp(x-1.14,z-113.874)<.64&&hyp(x-1.14,z-113.874)<hyp(p.x-1.14,p.z-113.874))return false
+ }
  p.x=x;p.z=z;
  if(y>p.y){p.y=y;p.vy=Math.max(0,p.vy)}
  return true
@@ -63,7 +67,12 @@ function nearest(){
  if(abs(a.y-p.y-1)>1.85||d>2.62)continue;
  let rating=d+.34*(x*sin(p.yaw)+z*cos(p.yaw));
  if(rating<best){best=rating;out=a}
- }return out
+ }
+ if(typeof festival!=='undefined'&&festival.visible){
+   const person=hanamiChat.nearest()
+   if(person&&(!out||hyp(person.x-p.x,person.z-p.z)<best+.24))return person
+ }
+ return out
 }
 function jump(){if(!photo&&!auto&&player.y<=walk(player.x,player.z)+.005)player.vy=4.15}
 const route=[

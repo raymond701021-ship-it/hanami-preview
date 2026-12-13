@@ -123,7 +123,20 @@ const soundscape=(()=>{
       next[4]=n+rnd(.133,.721)
    }
  }
- return {start,toggle,update,chime,step}
+ let lastStrike=-1
+ function taiko(person,ear){
+   const strike=Math.floor(person.perform/.43)
+   if(strike===lastStrike)return
+   lastStrike=strike
+   const d=Math.hypot(person.x-ear[0],person.z-ear[2])
+   if(!enabled||!ac||d>26||ac.state!=='running')return
+   const t=ac.currentTime,amount=.33*(1-d/26)**2*(strike%4===0?1:.61)
+   const pan=.54*Math.tanh((person.x-ear[0])*.32)
+   pure(t,164,74,.74,amount,pan,.004,85)
+   pure(t,222,121,.33,amount*.42,pan,.002,131)
+   grain(t,1204,.8,.086,amount*.44,pan)
+ }
+ return {start,toggle,update,chime,step,taiko}
 })();
 function audioStart(){soundscape.start()}
 function audioSet(enabled){soundscape.toggle(enabled)}

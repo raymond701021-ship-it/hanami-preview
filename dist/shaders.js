@@ -499,6 +499,17 @@ void main(){
     albedo*=.87+.31*copper.g;
    }
  }
+ if(M>=30&&M<=33){
+   vec3 pigment=texture(scanColor,vec3(U,M==31?8.:7.)).rgb;
+   albedo=toSRGB(pigment)*C;
+   roughness=M==31?.83:M==33?.42:.61;
+   if(M==31){
+     float fiber=vnoise(U*1260.);
+     albedo*=.97+.057*fiber;
+     roughness+=.08*(fiber-.5);
+   }
+   if(M==33)albedo*=.76+.21*vnoise(U*vec2(1600.,81.));
+ }
  // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
  const float invPi = .31830988618;
  bool bloomCard = M==16 || M==26 || M==28;
@@ -556,6 +567,10 @@ void main(){
  vec3 f0 = mix(vec3(leaf?.026:.039),rho,metal);
  vec3 kd = (1.-metal)*(1.-f0)*rho;
  vec3 color = kd*indirect;
+ if(M==30||M==32){
+   // Broad skin scatter around the terminator, restrained under lanterns.
+   color+=rho*vec3(1.,.63,.45)*(.075*day*skyAccess+.135*sunlit*day*(1.-abs(nl)));
+ }
  if(leaf){
   // Lit and transmitted sides share energy. Thin petals keep a cool skylight in tree shade.
   float back = max(-nl,0.);
