@@ -233,8 +233,8 @@ void main(){
   if(sprite.a<(M==27?.096:M==28?.41:.36))discard;
   // Transparent texels contribute zero radiance to the mip chain.
   // Recover the covered colour, with a lower bound to avoid amplifying cutout noise.
-  float coverage=max(sprite.a,M==27?.21:.52);
-  albedo=toSRGB(sprite.rgb/mix(1.,coverage,M==27?.94:.73))*C;
+  float coverage=max(sprite.a,M==27?.32:.52);
+  albedo=toSRGB(sprite.rgb/mix(1.,coverage,M==27?.50:.68))*C;
   if(M==26){
     vec3 radial=vec3(2.*U.x-1.,.64,2.*U.y-1.);
     n=normalize(.54*n+radial*.47);
@@ -242,8 +242,13 @@ void main(){
   }
   if(M==27){
     n=normalize(.41*n+vec3(.73*(U.x-.5),.74,.29*(U.y-.5)));
-    albedo=mix(albedo,vec3(.40,.53,.267),.19);
-    albedo*=vec3(.87,1.075,.88)*(.78+.31*smoothstep(.0,.65,U.y));
+    // Hold the reflectance of fine blades steady as anisotropic filtering
+    // mixes opaque blades and empty texels. Root occlusion follows blade height.
+    float chlorophyll=dot(albedo,vec3(.235,.68,.085));
+    float heightFade=smoothstep(.03,.83,U.y);
+    float greenTone=.72+.49*vnoise(P.xz*1.16+P.y*.34);
+    vec3 localTint=mix(vec3(.255,.325,.147),vec3(.452,.532,.267),smoothstep(.18,.76,chlorophyll));
+    albedo=mix(localTint,albedo*vec3(.75,.87,.81),.31)*greenTone*(.67+.39*heightFade);
   }
  }
  if(M==21){
@@ -264,6 +269,7 @@ void main(){
   albedo*=.78+.205*U.y+.091*vnoise(U*vec2(140.,54.));
  }
  float damp=0.,patinaAge=0.,roughness=-1.,materialAO=1.;
+ if(M==27)materialAO=.59+.39*smoothstep(.04,.75,U.y);
  if(M==8){float localVeins=vnoise(U*vec2(13.,47.));albedo*=.94+.114*localVeins;}
  if(M==22){
   float x=abs(U.x-.5),y=U.y;
@@ -350,6 +356,15 @@ void main(){
    pbrSample(2,uv,.76,.88,albedo,n,materialAO,roughness);
    albedo*=1.34+.13*panel;
    albedo=mix(albedo,granite,.13+.16*dirt);
+   if(abs(P.x)<8.5&&((P.z>1.&&P.z<21.)||(P.z>67.&&P.z<82.))){
+     // Fine aggregate remains legible when the slab face subtends a small angle.
+     vec3 aggregate=texture(scanColor,vec3(P.xz*vec2(1.14,-1.14),5.)).rgb;
+     float grainLuma=dot(aggregate,vec3(.25,.64,.11));
+     albedo*=clamp(.89+grainLuma*.92,.86,1.19);
+     albedo*=1.-.22*joint;
+     materialAO*=1.-.36*joint;
+     n=bump(n,P,.0017*grainLuma-.0027*joint,.34);
+   }
    roughness=clamp(roughness*.95-.23*damp,.29,.92);
   }else{
    vec2 cut=abs(n.y)>.53?P.xz:vec2(P.x+P.z,P.y);
@@ -409,6 +424,16 @@ void main(){
    vec3 trail=albedo;
    pbrSample(3,P.xz*vec2(.66,-.66),.43*verge,.63,albedo,n,materialAO,roughness);
    albedo=mix(trail,albedo*vec3(.85,.85,.81),orchard*verge);
+ }
+ if(M==29){
+   // The twisted rice-straw rope is composed of three independent wound strands.
+   vec2 strawUV=vec2(P.x*.96+(P.z-P.y)*.51,P.y+P.z*.64)*3.61;
+   vec3 braid=texture(scanColor,vec3(strawUV,6.)).rgb;
+   vec4 fibre=texture(scanMap,vec3(strawUV,12.));
+   albedo=toSRGB(mix(fromSRGB(C),braid*vec3(.79,.74,.67),.72));
+   n=bump(n,P,.0029*braid.g+.00085*fibre.r,.52);
+   materialAO=fibre.a;
+   roughness=clamp(fibre.b,.54,.88);
  }
  if(M==25){
    vec2 bark=vec2(U.x,-U.y*1.31);
@@ -484,6 +509,10 @@ void main(){
  if(M==16) n = normalize(mix(n,geomN,.34));
  vec3 rho = fromSRGB(clamp(albedo,0.,1.));
  float sunlit = shadow(leaf && dot(geomN,sun)<0. ? -geomN : geomN);
+ if(M==27){
+   // A tuft is its own horizon near the soil. Only the upper blades receive unattenuated sun.
+   sunlit*=mix(.50,1.,smoothstep(.10,.70,U.y));
+ }
  vec3 sunCol = mix(vec3(.44,.59,1.),mix(vec3(1.,.923,.804),vec3(1.,.532,.247),evening),day);
  float sunEnergy = mix(.049,1.39-.37*evening,day)*power;
  vec3 sunRadiance = sunCol*(sunEnergy/invPi)*sunlit;
@@ -503,14 +532,14 @@ void main(){
    float groundBounce=orchard*(1.-smoothstep(2.1,5.8,P.y));
    vec3 transmission=vec3(.114,.119,.104)*(.52+.48*upward)*groundBounce;
    if(M==25)transmission+=vec3(.115,.106,.099)*(.68+.32*upward);
-   if(M==27)transmission+=vec3(.061,.082,.057);
+   if(M==27)transmission*=.52;
    indirect+=transmission*day*mix(.44,1.,ao)*(.98-.78*sunlit*front);
  }
  if(hero){
    // Soft, warm indirect light from flagstones below the eaves.
    float reflected=day*(.38+.62*(1.-upward))*(1.-front*sunlit);
    float facade=shrineFront?smoothstep(-.25,1.1,P.z)*(1.-smoothstep(1.9,5.7,P.z)):0.;
-   indirect+=vec3(.092,.067,.047)*facade*reflected*ao;
+   indirect+=vec3(.138,.111,.086)*facade*reflected*ao;
    if(M==3)indirect+=vec3(.023,.034,.058)*(1.-day)*(.52+.48*upward);
  }
  float lampScatter = clamp(gi.a,0.,1.5);
@@ -531,7 +560,7 @@ void main(){
   // Lit and transmitted sides share energy. Thin petals keep a cool skylight in tree shade.
   float back = max(-nl,0.);
   float phase = pow(max(0.,dot(-V,sun)),5.);
-  float through = bloomCard ? .58 : .38;
+  float through = bloomCard ? .58 : M==27 ? .235 : .38;
   vec3 filterColor = bloomCard ? vec3(1.,.90,.91) : vec3(.79,1.,.58);
   float wrap = max(0.,1.-abs(nl))*(bloomCard?.16:.095);
   vec3 scatter = filterColor*(through*back+phase*(.18+.56*back));
@@ -585,7 +614,7 @@ void main(){
   }
  }
  if(M==4) color += rho*lampColor*(1.-day)*(.047+.24*lampScatter);
- if(hero&&M==4)color+=rho*day*skyIntegral(-n)*(.036+.102*max(0.,-nl)*sunlit);
+ if(hero&&M==4)color+=rho*day*skyIntegral(-n)*(.061+.101*max(0.,-nl)*sunlit);
  if(M==5){
   float fiber = .88+.15*vnoise(world*30.)+.039*sin(P.y*124.);
   float flicker = 1.+.042*sin(P.x*5.+time*5.)+.021*sin(time*17.);

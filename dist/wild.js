@@ -295,9 +295,9 @@ function wild(){
   const x=-55+(cover()-.5)*30.65,z=33+(cover()-.5)*25.2;
   if(!fringe(x,z)||!clear(x,z,.19,.15))continue;
   const field=.52+.21*sin(x*1.7+z*.27)+.17*cos(x*.54-z*2.11);
-  if(cover()>.57+field*.63)continue;
+  if(cover()>.28+field*.86)continue;
   const patch=cover()<.25*field?softHerb:sward;
-  const scale=.66+.4*field+.32*cover();
+  const scale=.58+.41*field+.315*cover();
   patch(x,height(x,z),z,scale,turn*cover(),tint(0xe2ffef,0xfffbdc,.14+.73*cover()))
  }
 }

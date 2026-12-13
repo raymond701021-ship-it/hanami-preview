@@ -439,14 +439,15 @@ function temples(){
     }
   }
   function shimenawa(w,h,z){
-    let heavy=w>5.8,r=heavy?.084:.046,n=heavy?88:40;
+    const heroRope=X===0&&(Z===72||(Z===-4&&z>5));
+    let heavy=w>5.8,r=heavy?.084:.046,n=heroRope?(heavy?155:104):(heavy?88:40);
     const strand=(u,phase)=>{
      let a=u*P*(heavy?27:17)+phase;
      return [w*(u-.5),h+.33*(2*u-1)**2+.48*r*Math.cos(a),z+.48*r*Math.sin(a)]
     };
     for(let i=0;i<n;i++)for(let k=0;k<3;k++){
      let p=k*2*P/3;
-     R(...strand(i/n,p),...strand((i+1)/n,p),r*.64,[0xab763a,0xcd9851,0xe6bc75][k],1,r*.64,5)
+     R(...strand(i/n,p),...strand((i+1)/n,p),r*.64,[0xab763a,0xcd9851,0xe6bc75][k],heroRope?29:1,r*.64,heroRope?11:5)
     }
     for(let i=-2;i<=2;i++){
      let x=w*i*.171,y=h+.33*(i*.342)**2;
@@ -456,7 +457,7 @@ function temples(){
      }
      R(x,y-r*.78,z,x,y+.065,z,.048,0xd8ae67,1);
      if(heavy)for(let s of [-1,1])for(let t=0;t<6;t++){
-      let a=x+.19*s;R(a,y-.05,z,a+(t-2.5)*.03,y-.38-Math.cos(t)*.034,z+.025*Math.sin(t),.013,0xcd934a,1,.006,4)
+      let a=x+.19*s;R(a,y-.05,z,a+(t-2.5)*.03,y-.38-Math.cos(t)*.034,z+.025*Math.sin(t),.013,0xcd934a,heroRope?29:1,.006,heroRope?7:4)
      }
     }
   }
