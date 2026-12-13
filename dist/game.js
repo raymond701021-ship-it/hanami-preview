@@ -26,6 +26,8 @@ function tuneMobile(now){
  else if(ms<24)mobileScale=Math.min(1,mobileScale+.08)
 }
 quality=coarse?1:(innerWidth*devicePixelRatio>=3100?3:2);
+const startupTier=['low','medium','high','ultra'].indexOf(new URLSearchParams(location.search).get('quality'));
+if(startupTier>=0)quality=startupTier;
 function toast(t){clearTimeout(messageTimer);$('message').textContent=t;$('message').hidden=false;messageTimer=setTimeout(()=>$('message').hidden=true,2950)}
 function exitLock(){if(document.pointerLockElement)document.exitPointerLock()}
 function hourText(h){let a=Math.floor(h*60);return [Math.floor(a/60)%24,a%60].map(v=>('0'+v).slice(-2)).join(':')}
@@ -167,6 +169,15 @@ function refresh(cam,t,info){
  if(t>=nextFPS){$('stats').textContent=Math.round(count/Math.max(.001,t-started))+' FPS · '+canvas.width+' × '+canvas.height+' · '+info.draws+' calls · '+(info.tris/1e6).toFixed(2)+'M △';count=0;started=t;nextFPS=t+1}
 }
 function problem(e){console.error(e);$('boot').hidden=false;$('status').textContent='無法完成繪圖。請確認已啟用 WebGL 2 及硬體加速。\n'+String(e.message||e).slice(0,500)}
+// Do not let a slow GPU serialize every pointer event behind a long WebGL frame.
+let gpu,frameFence,frameInfo={draws:0,tris:0},lastDraw=0;
+function canSubmit(){
+ if(!frameFence)return true;
+ const result=gpu.clientWaitSync(frameFence,0,0);
+ if(result===gpu.TIMEOUT_EXPIRED)return false;
+ gpu.deleteSync(frameFence);frameFence=null;
+ return true
+}
 function tick(now){
  try{
  let dt=lastTime?clamp((now-lastTime)*.001,0,.068):.016;lastTime=now;
@@ -179,10 +190,17 @@ function tick(now){
  }
  worldEye=cam.p;
  audioUpdate(cam.p[0],cam.p[2],hour,seconds);
- tuneMobile(now);let info=outputFrame(cam,seconds,dt);count++;
+ for(const door of doors)advanceDoor(door,dt);
+ if(canSubmit()){
+ tuneMobile(now);
+ if(!capture)frameInfo=outputFrame(cam,seconds,Math.min(.25,seconds-lastDraw));
+ count++;lastDraw=seconds;
  if(capture){capture=false;let q=quality;try{quality=3;shot4K=true;outputFrame(cam,seconds,0);saveShot()}
  catch(e){quality=q;shot4K=false;outputFrame(cam,seconds,0);saveShot()}finally{quality=q;shot4K=false}}
- if(seconds>nextUI){refresh(cam,now*.001,info);nextUI=seconds+.105}
+ frameFence=gpu.fenceSync(gpu.SYNC_GPU_COMMANDS_COMPLETE,0);
+ gpu.flush()
+ }
+ if(seconds>nextUI){refresh(cam,now*.001,frameInfo);nextUI=seconds+.105}
  if(!ready){ready=true;$('boot').hidden=true;started=now*.001;count=0;nextFPS=started+1}
  requestAnimationFrame(tick)
  }catch(e){problem(e)}
@@ -238,6 +256,7 @@ window.addEventListener('hashchange',arrive);
 async function init(){
  try{
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+ gpu=gl;
  if(!gl)throw Error('WebGL 2');
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();problem(Error('繪圖記憶體不足，請重新整理並降低畫質'))});
  const step=msg=>new Promise(r=>{$('status').textContent=msg;requestAnimationFrame(()=>r())});

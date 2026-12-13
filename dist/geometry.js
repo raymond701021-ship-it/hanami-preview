@@ -15,11 +15,14 @@ function door(x,y,z,w,h,a=0){
  const turn=Math.abs(sin(a))>.5,b=block(x,z,turn?.13:w,turn?w:.13,y,y+h),p={x,y,z,w,h,a,b,k:0,open:false};
  p.act=act(x,y+1,z,'推開紙門',()=>{p.open=!p.open;p.act.label=p.open?'闔上紙門':'推開紙門';if(typeof chime==='function')chime(325)});doors.push(p)
 }
-function slide(p,dt){
+function advanceDoor(p,dt){
  const {x,y,z,w,h,a,b}=p;
  const inDoor=Math.abs(player.x-x)<b.w+.34&&Math.abs(player.z-z)<b.d+.34;
  if(!p.open&&inDoor&&p.k>.65)p.act.fn();
  p.k=clamp(p.k+(p.open?1:-1)*dt*1.75);b.on=p.k<.65;
+}
+function slide(p){
+ const {x,y,z,w,h,a}=p;
  let t=p.k*p.k*(3-2*p.k);
  for(let s of [-1,1]){
  let u=w*(.25+.49*t)*s, X=x+u*cos(a),Z=z-u*sin(a);

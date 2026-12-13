@@ -107,8 +107,48 @@ function renderer(canvas,gl,pictures=[]){
  function send(data,buf,stream=false){buf=buf||G.createBuffer();G.bindBuffer(B,buf);G.bufferData(B,data,stream?G.STREAM_DRAW:G.STATIC_DRAW);return buf}
  // Pack unit normals as signed normalized bytes and texture coordinates in binary16.
  // Positions retain their original precision so floor and door seams remain coincident.
+ // Actual bounding boxes for packed meshes, expanded by wind displacement.
+ function bounds(d){
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+  for(let i=0;i<d.size;i+=9){
+    const a=d.a[i],b=d.a[i+1],c=d.a[i+2];
+    x=Math.min(x,a);y=Math.min(y,b);z=Math.min(z,c);
+    X=Math.max(X,a);Y=Math.max(Y,b);Z=Math.max(Z,c)
+  }
+  return {x:(x+X)/2,y:(y+Y)/2,z:(z+Z)/2,w:(X-x)/2,h:(Y-y)/2,d:(Z-z)/2}
+ }
+ function chunkBounds(m,data){
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+  for(const {box:b} of new Set([m.near,m.far])){
+    if(!b)continue;
+    for(let j=0;j<data.length;j+=9){
+      let s=data[j+3],a=data[j+4]*s,c=data[j+5]*s;
+      let i=data[j]+b.x*a+b.z*c,k=data[j+2]-b.x*c+b.z*a,l=data[j+1]+s*b.y;
+      let w=abs(a)*b.w+abs(c)*b.d,d=abs(a)*b.d+abs(c)*b.w,h=abs(s)*b.h;
+      x=Math.min(x,i-w);y=Math.min(y,l-h);z=Math.min(z,k-d);
+      X=Math.max(X,i+w);Y=Math.max(Y,l+h);Z=Math.max(Z,k+d)
+    }
+  }
+  if(!Number.isFinite(X))return null;
+  return {x:(x+X)/2,y:(y+Y)/2,z:(z+Z)/2,w:(X-x)/2,h:(Y-y)/2,d:(Z-z)/2}
+ }
+ function testFrustum(matrix){
+  const planes=[];
+  for(let j=0;j<3;j++)for(const s of [-1,1]){
+   const a=matrix[3]+s*matrix[j],b=matrix[7]+s*matrix[4+j],c=matrix[11]+s*matrix[8+j];
+   planes.push([a,b,c,matrix[15]+s*matrix[12+j],abs(a),abs(b),abs(c)])
+  }
+  return box=>{
+   if(!box)return true;
+   for(let p of planes){
+    if(p[0]*box.x+p[1]*box.y+p[2]*box.z+p[3]+p[4]*(box.w+.28)+p[5]*(box.h+.12)+p[6]*(box.d+.28)<0)return false
+   }
+   return true
+  }
+ }
  function compact(d){
   if(!d||d.compact||!d.a)return;
+  if(d.size)d.box=bounds(d);
   const n=d.size/9,source=d.u,words=new Uint32Array(n*6);
   const half=(v)=>{
    let a=v>>>16&32768,e=(v>>>23&255)-112;
@@ -135,7 +175,7 @@ function renderer(canvas,gl,pictures=[]){
  for(let d of cells.values())compact(d);
  let scratch=new Float32Array(65536);
  for(let m of models){m.batch=[];upload(m.near);upload(m.far);for(let d of m.chunks.values()){
-  d.amount=d.data.length/9;d.data=new Float32Array(d.data)
+  d.box=chunkBounds(m,d.data);d.amount=d.data.length/9;d.data=new Float32Array(d.data)
  }}
  const moving=new MeshData(120000),baseLights=lights.length;
  let glowBuffer,draws,tris;
@@ -159,7 +199,9 @@ function renderer(canvas,gl,pictures=[]){
  function single(d){if(d&&!d.buf)upload(d);if(d&&d.count){mesh(d);G.drawArrays(G.TRIANGLES,0,d.count);draws++;tris+=d.count/3}}
  function pass(v,depth=false,mir=false){
   const [x,y,z]=v.eye,f=v.forward,r=v.rightDir,far=mir?[34,43,68,102][quality]:[76,105,151,205][quality];
+  const inside=testFrustum(depth?lastVP:v.viewProj);
   let visible=(d,radius=22,range=far)=>{
+   if(!inside(d.box))return false;
    let a=d.x-x,b=d.z-z;
    if(depth)return (d.x-shadowCenter[0])**2+(d.z-shadowCenter[2])**2<(radius+[24,30,39,44][quality])**2;
    let dist=a*a+b*b;
@@ -168,11 +210,15 @@ function renderer(canvas,gl,pictures=[]){
    return (along> -radius-abs(f[1])*50)&&side<radius*1.75+Math.max(along+abs(f[1])*45,0)*v.aspect*v.zoom
   };
   defaults();
+  const visibleCells=[];
   for(let d of cells.values()){
    if(d.ridge){if(!depth)single(d);continue}
    if(d.trim && (d.x-x)**2+(d.z-z)**2>([27,39,62,91][quality]*(depth||mir?.79:1))**2)continue;
-   if(visible(d,19))single(d)
+   if(visible(d,19))visibleCells.push(d)
   }
+  const squared=d=>(d.x-x)**2+(d.z-z)**2;
+  visibleCells.sort((a,b)=>squared(a)-squared(b));
+  for(const d of visibleCells)single(d);
   single(moving);
   for(let m of models){
    // Combine the visible subregions per model and detail level into contiguous instance draws.
@@ -224,7 +270,7 @@ function renderer(canvas,gl,pictures=[]){
  function frame(cam,t,dt){
   size();draws=tris=0;
   lights.length=baseLights;moving.size=0;live=moving;
-  for(let p of doors)slide(p,dt);for(let fn of updates)fn(t,dt);
+  for(let p of doors)slide(p);for(let fn of updates)fn(t,dt);
   live=null;upload(moving,true);
   let {p,yaw,pitch,fov}=cam,v=cameraAt(p,yaw,pitch,fov),skyState=daylight(hour),{sun}=skyState;
   let angle=sin(t*.084)*1.16+.38,intensity=.68+.23*sin(t*.57)+.11*cos(t*1.02);
