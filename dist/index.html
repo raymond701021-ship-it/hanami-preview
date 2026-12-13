@@ -319,7 +319,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
   .touch-on #pad div, .touch-on button { transition:none }
 }
 </style>
-<meta name="hanami-revision" content="96a17748efdf029c5021100ff8ced5943b11bbd6"></head><body>
+<meta name="hanami-revision" content="441069e50f967b33327783ae0cee8262f0f22a75"></head><body>
 <canvas id="scene" tabindex="0" aria-label="花見神社 3D 園區，拖曳轉向，使用 WASD 或左搖桿漫步"></canvas>
 <div id="hud">
 <header>
@@ -371,8 +371,35 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
 </article></div>
 <div id="message" role="status" hidden></div><div id="stats" hidden></div>
 <div id="boot"><div class="seal">花<br>見</div><span>神隱之境</span><p id="status">正在鋪設參道</p></div>
-<script src="textures.js?v=96a17748ef"></script><script src="irradiance.js?v=96a17748ef"></script><script src="geometry.js?v=96a17748ef"></script><script src="scanbase.js?v=96a17748ef"></script><script src="scans.js?v=96a17748ef"></script><script src="land.js?v=96a17748ef"></script><script src="temples.js?v=96a17748ef"></script>
-<script src="garden.js?v=96a17748ef"></script><script src="botany.js?v=96a17748ef"></script><script src="nature.js?v=96a17748ef"></script>
-<script src="sound.js?v=96a17748ef"></script><script src="physics.js?v=96a17748ef"></script><script src="shaders.js?v=96a17748ef"></script>
-<script src="film.js?v=96a17748ef"></script><script src="renderer.js?v=96a17748ef"></script><script src="sakura.js?v=96a17748ef"></script><script src="patina.js?v=96a17748ef"></script><script src="craft.js?v=96a17748ef"></script><script src="wild.js?v=96a17748ef"></script><script src="game.js?v=96a17748ef"></script><script src="touch.js?v=96a17748ef"></script>
+
+
+
+
+<link rel="preload" as="script" href="textures.js?v=441069e50f"><link rel="preload" as="script" href="irradiance.js?v=441069e50f"><link rel="preload" as="script" href="geometry.js?v=441069e50f"><link rel="preload" as="script" href="scanbase.js?v=441069e50f"><link rel="preload" as="script" href="scans.js?v=441069e50f"><link rel="preload" as="script" href="land.js?v=441069e50f"><link rel="preload" as="script" href="temples.js?v=441069e50f"><link rel="preload" as="script" href="garden.js?v=441069e50f"><link rel="preload" as="script" href="botany.js?v=441069e50f"><link rel="preload" as="script" href="nature.js?v=441069e50f"><link rel="preload" as="script" href="sound.js?v=441069e50f"><link rel="preload" as="script" href="physics.js?v=441069e50f"><link rel="preload" as="script" href="shaders.js?v=441069e50f"><link rel="preload" as="script" href="film.js?v=441069e50f"><link rel="preload" as="script" href="renderer.js?v=441069e50f"><link rel="preload" as="script" href="sakura.js?v=441069e50f"><link rel="preload" as="script" href="patina.js?v=441069e50f"><link rel="preload" as="script" href="craft.js?v=441069e50f"><link rel="preload" as="script" href="wild.js?v=441069e50f"><link rel="preload" as="script" href="game.js?v=441069e50f"><link rel="preload" as="script" href="touch.js?v=441069e50f"><script>(async function loadSceneScripts(urls){
+  const status=document.getElementById('status')
+  function load(url){
+    return new Promise(resolve=>{
+      const tag=document.createElement('script')
+      tag.src=url
+      tag.onload=()=>resolve(true)
+      tag.onerror=()=>{tag.remove();resolve(false)}
+      document.body.append(tag)
+    })
+  }
+  for(const url of urls){
+    let ready=false
+    for(let attempt=0;attempt<=2;attempt++){
+      if(attempt){
+        status.textContent='連線不穩，正在重新下載園區資料（'+attempt+'/2）'
+        await new Promise(done=>setTimeout(done,500*attempt))
+      }
+      if(await load(attempt?url+'&retry='+attempt:url)){ready=true;break}
+    }
+    if(!ready){
+      status.textContent='無法完成下載（'+url.split('?')[0]+'）。請確認網路連線後重新整理。'
+      return
+    }
+  }
+  init()
+})(["textures.js?v=441069e50f","irradiance.js?v=441069e50f","geometry.js?v=441069e50f","scanbase.js?v=441069e50f","scans.js?v=441069e50f","land.js?v=441069e50f","temples.js?v=441069e50f","garden.js?v=441069e50f","botany.js?v=441069e50f","nature.js?v=441069e50f","sound.js?v=441069e50f","physics.js?v=441069e50f","shaders.js?v=441069e50f","film.js?v=441069e50f","renderer.js?v=441069e50f","sakura.js?v=441069e50f","patina.js?v=441069e50f","craft.js?v=441069e50f","wild.js?v=441069e50f","game.js?v=441069e50f","touch.js?v=441069e50f"])</script>
 </body></html>

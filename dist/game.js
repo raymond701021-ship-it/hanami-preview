@@ -168,7 +168,15 @@ function refresh(cam,t,info){
  if(cycle&&!modes.hidden)presentHour(hour);
  if(t>=nextFPS){$('stats').textContent=Math.round(count/Math.max(.001,t-started))+' FPS · '+canvas.width+' × '+canvas.height+' · '+info.draws+' calls · '+(info.tris/1e6).toFixed(2)+'M △';count=0;started=t;nextFPS=t+1}
 }
-function problem(e){console.error(e);$('boot').hidden=false;$('status').textContent='無法完成繪圖。請確認已啟用 WebGL 2 及硬體加速。\n'+String(e.message||e).slice(0,500)}
+function problem(e){
+ console.error(e)
+ $('boot').hidden=false
+ const detail=String(e.message||e).slice(0,500)
+ const heading=/載入材質|dynamically imported module|module script|Load failed|network error|fetch/i.test(detail)
+  ?'無法完成下載，請確認網路連線後重新整理。'
+  :detail==='WebGL 2'?'無法完成繪圖。請確認已啟用 WebGL 2 及硬體加速。':'無法完成繪圖。'
+ $('status').textContent=heading+'\n'+detail
+}
 // Do not let a slow GPU serialize every pointer event behind a long WebGL frame.
 let gpu,frameFence,frameInfo={draws:0,tris:0},lastDraw=0;
 function canSubmit(){
@@ -281,7 +289,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=96a17748ef');
+ const T=await import('./vendor/three.module.js?v=441069e50f');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
@@ -293,4 +301,3 @@ async function init(){
  await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork,T);requestAnimationFrame(tick)
  }catch(e){problem(e)}
 }
-init();
