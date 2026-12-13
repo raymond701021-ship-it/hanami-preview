@@ -97,8 +97,8 @@ function renderer(canvas,gl,pictures=[],T){
  }
  const scans=pictures.slice(6,24),tiles=pictures.slice(24,36),n=pictures[24].width
  arrayMap(11,scans.filter((_,i)=>i%3!==0).concat(pictures[46]),false,mapSize)
- const portraits=[0,1,2,3].map(quadrant=>({bitmap:pictures[49],quadrant}))
- arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49),pictures[50],portraits),true,mapSize)
+ const portraits=[49,51,52,53].flatMap(i=>[0,1,2,3].map(quadrant=>({bitmap:pictures[i],quadrant})))
+ arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49),pictures[50],portraits,pictures.slice(54,57)),true,mapSize)
  arrayMap(14,tiles.filter((_,i)=>i%2===0).concat(pictures.slice(41,45)),true,n)
  arrayMap(15,tiles.filter((_,i)=>i%2!==0),false,n)
  arrayMap(3,pictures.slice(36,41),true,n,n/2,false)

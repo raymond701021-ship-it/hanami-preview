@@ -260,7 +260,7 @@ function arrive(){
    // Arrival links position the walker at ground level; the ordinary E / hand
    // control and line-of-sight checks are still required to begin chatting.
    const [x,z]=hanamiChat.approach(guest)
-   setView(x,z,guest.yaw,guest.role==='kid'?-.356:-.191,49)
+   setView(x,z,guest.yaw,guest.role==='kid'?-.368:guest.role==='vendor'?-.26:-.217,52)
    player.yaw=Math.atan2(player.x-guest.x,player.z-guest.z)
    presentHour(params.get('time')==='night'?20.25:8.25)
    guest.awaiting=true
@@ -287,7 +287,7 @@ window.addEventListener('hashchange',arrive);
 function selectArtwork(all,handheld){
  const core=all.slice(0,24)
  if(all.length===24)return core
- if(all.length!==72)throw Error('材質清單不一致')
+ if(all.length!==78)throw Error('材質清單不一致')
  const start=handheld?24:45
  const extra=all.slice(start,start+21)
  // 12 material layers, three skies two landscape strips, blossom, grass, petals and orchard turf.
@@ -310,7 +310,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=a2697bc1b2');
+ const T=await import('./vendor/three.module.js?v=82d23b167b');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');

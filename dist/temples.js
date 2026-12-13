@@ -279,6 +279,217 @@ function temples(){
   box(0,0,.018,1.762,.356,.064,0x8d673d,1);
   box(0,-1.329,.005,1.957,.087,.268,0x583022,1)
  },22,96);
+ // E1. Shared near and distant meshes for all six counters, UV charts in row-major
+ // order from the upper left of market.png. Keep filtering away from adjacent foods.
+ let marketStock;
+ function makeMarketStock(){
+  const white=0xffffff, T=2*P, full=(make)=>prefab(()=>make(true),()=>make(false),16,55)
+  function cloth(tile,n,m,point,colour=white,closed=true){
+   const data=bucket(0,0,50),rows=[];
+   const ox=(tile%4)*.25+.012,oy=(tile>>2)*.25+.012;
+   for(let j=0;j<=m;j++){
+    let row=[];
+    for(let i=0;i<=n;i++){
+     const u=i/n,v=j/m,[p,x=u,y=1-v]=point(u,v,i,j)
+     row.push([p,null,ox+.226*clamp(x),oy+.226*clamp(y),colour,50]);
+    }
+    rows.push(row)
+   }
+   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+    const lo=closed&&i===0?n-1:Math.max(0,i-1),hi=closed&&i===n?1:Math.min(n,i+1)
+    const tangent=sub(rows[j][hi][0],rows[j][lo][0])
+    const across=sub(rows[Math.min(m,j+1)][i][0],rows[Math.max(0,j-1)][i][0])
+    const dx=Math.sqrt(dot(tangent,tangent)),dy=Math.sqrt(dot(across,across))
+    let d=unit(cross(mul(tangent,1/(dx||1)),mul(across,1/(dy||1))))
+    if(dot(d,d)<.1)d=[0,j?1:-1,0]
+    rows[j][i][1]=d
+   }
+   for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+    const a=rows[j][i],b=rows[j][i+1],c=rows[j+1][i+1],d=rows[j+1][i]
+    for(const k of [a,b,c,a,c,d])data.v(...k)
+   }
+  }
+  function lathe(tile,profile,count,scale,tint=white,flutes=0){
+   cloth(tile,count,profile.length-1,(u,v,i,j)=>{
+    const a=u*T,[r,h]=profile[j],w=Math.max(.00001,r)*(1+flutes*cos(a*10))
+    return [[w*sin(a),h,w*cos(a)],.5+.49*w*sin(a)/scale,.5+.49*w*cos(a)/scale]
+   },tint)
+  }
+  function bowl(glaze,fine){
+   const n=fine?60:20,g=glaze===9?.026:glaze===8?.008:0;
+   const profile=fine?[[.0001,.007],[.051,.007],[.052,0],[.062,0],[.065,.008],[.086,.009],[.125,.017],[.151,.026],[.167,.041],[.17,.047],[.168,.05],[.163,.051],[.159,.046],[.151,.04],[.128,.031],[.10,.025],[.052,.022],[.0001,.022]]
+     :[[.001,.001],[.061,0],[.134,.02],[.169,.049],[.153,.041],[.105,.026],[.001,.022]];
+   lathe(glaze,profile,n,.18,white,g)
+   if(fine){
+    if(glaze===10)lathe(15,[[.120,.0297],[.117,.029]],n,.18,0xffe8c5)
+    lathe(15,[[.1704,.0455],[.171,.0486],[.168,.051],[.165,.0519],[.162,.051]],n,.18,0xffdfb9,g)
+    lathe(glaze===8?13:15,[[.152,.0413],[.149,.0404]],n,.18,white,g)
+   }
+  }
+  function morsel(tile,x,y,z,w,h,d,detail,kind='',tint=white){
+   const flower=kind==='bloom',berry=kind==='berry',rice=tile===2;
+   const n=flower?(detail?50:20):detail?(rice?32:24):12
+   cloth(tile,n,detail?(flower||rice?16:12):6,(u,v)=>{
+    const a=u*T,f=Math.max(.0002,Math.sin(P*v)),t=.5-.5*cos(P*v)
+    let w0=Math.pow(f,berry?.82:.77),h0=t
+    if(berry)w0*=1.19-.53*t
+    const seam=flower?(.5+.5*cos(a*5))**5:0
+    const grain=rice?.028*sin(12*a+2*v)*sin(29*v+sin(a*7)):0
+    const r=w0*(1+.022*sin(3*a+v*4)+.012*cos(5*a+v*6)+grain-.148*seam)
+    if(flower)h0-=.153*seam*r*t+.12*t**18;
+    if(!berry&&!flower)h0+=.017*sin(4*a+.5)*w0*t;
+    return [[x+w*r*sin(a)+(berry?.006*t:0),y+h*h0,z+d*r*cos(a)],berry?u:.5+.46*r*sin(a),berry?1-v:.5+.44*r*cos(a)-.07*(1-t)]
+   },tint)
+  }
+  function sweet(kind,fine){
+   if(kind===0||kind===1){
+    const tile=kind?0:1;
+    morsel(tile,0,0,0,.065,.088,.065,fine,'bloom')
+    morsel(6,0,.075,0,.017,.017,.017,false)
+    if(fine)for(let n=0;n<8;n++){
+     const a=n*T/8
+     morsel(6,.012*sin(a),.084,.012*cos(a),.004,.01,.004,false,'',0xffefac)
+    }
+    // Fine radial spatula marks and stamen dots are visible from above.
+    if(fine)for(let j=0;j<5;j++){
+     const a=j*T/5+P/5
+     for(let s of [-1,1]){
+      const t=a+s*.11,dx=sin(t),dz=cos(t)
+      rod(dx*.014,.084,dz*.014,dx*.035,.079,dz*.035,.0008,0xefb956,13,.00035,7)
+     }
+    }
+   }else if(kind===2){
+    // The rice sheet curls over the azuki seam. The tip of the salted leaf
+    // narrows toward the ends, with the midrib following its long axis.
+    morsel(2,0,0,0,.075,.092,.05,fine)
+    cloth(5,fine?16:6,fine?22:8,(u,v)=>{
+     const a=(u-.5)*3.8-.45, width=Math.pow(Math.max(.0004,sin(P*v)),.56)
+     const b=a*width, r=Math.pow(Math.max(.0002,sin(P*v)),.39)
+     const rib=1+.02*cos(P*2*(u-.5))+.021*cos(T*13*v)*Math.abs(2*u-1)**4
+     return [[.152*(v-.5),.046+.051*r*cos(b)*rib+.005*(v-.5),.057*r*sin(b)*rib],u,v]
+    },0xddffc4,false)
+   }else if(kind===3){
+    morsel(0,0,0,0,.061,.085,.060,fine)
+    morsel(7,0,.074,0,.039,.017,.036,fine)
+    morsel(4,0,.080,0,.031,.059,.030,fine,'berry')
+    // The lips of the split mochi fold up around the fruit.
+    for(let s of [-1,1])cloth(0,fine?20:10,fine?6:3,(u,v)=>{
+     const a=(u-.5)*2.56+s*P/2,rr=.031+.016*cos(P*v)
+     return [[sin(a)*rr,.066+.027*sin(P*v)*sin(P*u),cos(a)*rr],u,v]
+    },white,false)
+   }else if(kind===4){
+    morsel(3,0,0,0,.064,.083,.06,fine)
+    morsel(7,0,.073,0,.033,.019,.025,fine)
+    if(fine)for(let i=0;i<6;i++){
+     const a=T*i/6;
+     morsel(6,.023*sin(a),.087,.014*cos(a),.003,.005,.002,false)
+    }
+   }else{
+    morsel(0,0,0,0,.056,.09,.06,fine)
+    // Folded rabbit ears on a snow-white usagi manju.
+    for(const s of [-1,1]){
+     morsel(1,s*.018,.078,-.018,.011,.015,.034,fine,'',0xf7c4c3)
+     morsel(7,s*.019,.054,.051,.004,.008,.004,false)
+    }
+   }
+  }
+  function garnish(fine){
+   cloth(5,fine?8:4,fine?16:7,(u,v)=>{
+    const side=u*2-1,w=Math.max(.0005,sin(P*v))**.64
+    return [[side*.053*w,.003+.006*abs(side)+.018*(2*v-1)**4+.006*sin(4*v)*side,.289*(v-.5)],u,v]
+   },0xbafa9c,false)
+  }
+  function boxWrap(tile,w,h,d,bottom,fine,tint=white){
+   // Round off the four paper folds without rounding the lid seam or the print.
+   const r=Math.min(.012,w*.17,d*.17,h*.35),corners=fine?4:2
+   const path=[]
+   for(let edge=0;edge<4;edge++){
+    const signX=edge<2?1:-1,signZ=edge===0||edge===3?1:-1
+    for(let k=0;k<=corners;k++){
+     const a=(edge+k/corners)*P*.5
+     path.push([signX*(w*.5-r)+r*sin(a),signZ*(d*.5-r)+r*cos(a)])
+    }
+   }
+   path.push(path[0]);
+   const bands=[[.985,0],[1,.08],[1,.92],[.985,1]]
+   cloth(tile,path.length-1,bands.length-1,(u,v,i,j)=>{
+    const [x,z]=path[i],[s,t]=bands[j]
+    const span=i%(corners+1)/corners
+    // Alternate the grain direction at folds so a repeat never crosses a full panel.
+    const face=Math.floor(i/(corners+1))
+    const uv=face%2?1-span*.052:.052*span
+    return [[x*s,bottom+t*h,z*s],uv,1-t]
+   },tint)
+   cloth(tile,path.length-1,1,(u,v,i)=>{
+    const [x,z]=path[i],s=v?.0001:.985
+    return [[s*x,bottom+h,s*z],.5+x*s/w,.5+z*s/d]
+   },tint)
+  }
+  function gift(idx,fine,tied=true){
+   const tile=12+idx%3,h=[.154,.197,.139,.163,.176,.136][idx],w=idx%2?.271:.307,d=idx%2?.268:.243
+   const lid=h+.054,offset=idx%2?.024:-.023
+   boxWrap(tile,w,h,d,0,fine)
+   boxWrap(10,w+.003,.006,d+.003,h-.005,fine)
+   boxWrap(tile,w+.011,.054,d+.011,h,fine)
+   const ribbon=idx<3?15:8,colour=idx<3?0xfff9f5:0xfff8f2
+   // Narrow silk bands continue over the lip of the lid and onto the package.
+   for(const dir of [-1,1]){
+    const a=dir<0?d:w
+    for(const s of [-1,1]){
+     const curve=[[a*.5+.0015,.001],[a*.5+.002,h-.009],[a*.5+.007,h+.005],[a*.5+.007,lid-.003],[a*.5+.004,lid+.002],[0,lid+(dir<0?.002:.004)]]
+     cloth(ribbon,2,curve.length-1,(u,v,i,j)=>{
+      const [p,y]=curve[j],e=(u-.5)*.022
+      return [dir<0?[e+offset,y,p*s]:[p*s,y,e],u,v]
+     },colour,false)
+    }
+   }
+   if(fine&&tied){
+    // Two real folded loops and two loose tails, lifted off the lid.
+    for(let s of [-1,1]){
+     cloth(ribbon,3,24,(u,v)=>{
+      const a=T*v,f=(u-.5)*.014,k=sin(a),p=1-cos(a)
+      return [[offset+s*.044*p,lid+.024+.011*p+.018*k+f*cos(a),s*(.016*p+.011*k)+f],u,v]
+     },colour,false)
+     cloth(ribbon,3,9,(u,v)=>{
+      const end=.012*sin(u*P)*v**9
+      return [[offset+s*(.061*v+(.5-u)*.019),lid+.007+.015*(1-v)**2+.005*sin(v*P),s*(.094*v+end+(u-.5)*.009)],u,v]
+     },colour,false)
+    }
+    morsel(15,offset,lid+.032,0,.015,.019,.013,false)
+   }
+  }
+  function dango(type,fine){
+   const colors=[[3,0,1],[3,0,1],[0,1,0],[3,0,1],[3,0,3],[7,6,0]][type]
+   const angle=(type%3-1)*.068
+   rod(0,0,0,angle*.432,.432,.016,.0055,0xeabc75,1,.0045,fine?12:8)
+   for(let i=0;i<3;i++){
+    const y=.128+i*.103, r=.056+.002*cos(8*i+4*type)
+    morsel(colors[i],angle*(y+.052),y,.036*y,r,.108,r*.97,fine,'',type===1?0xffefdf:white)
+   }
+  }
+  function plinth(length,width,h,fine){
+   boxWrap(11,length,h,width,0,fine,0xe0b581)
+   if(fine){
+    boxWrap(10,length+.002,.006,width+.002,h*.35,fine)
+    boxWrap(11,length+.008,.023,width+.01,h-.022,fine,0xffe7c3)
+   }
+  }
+  function skewerTray(fine){
+   plinth(.336,.191,.104,fine)
+   if(fine)for(let side of [-1,1]){
+    rod(-.154,.105,.086*side,.154,.105,.086*side,.005,0xc88642,1,.005,10)
+   }
+  }
+  return {
+   plates:[8,9,10].map(g=>full(f=>bowl(g,f))),
+   treats:Array.from({length:6},(_,i)=>full(f=>sweet(i,f))),
+   packages:Array.from({length:6},(_,i)=>full(f=>gift(i,f))),
+   basePackages:Array.from({length:6},(_,i)=>full(f=>gift(i,f,false))),
+   dango:Array.from({length:6},(_,i)=>full(f=>dango(i,f))),
+   trays:[.045,.099,.137].map(h=>full(f=>plinth(.352,.356,h,f))),
+   skewerTray:full(skewerTray),leaf:full(garnish)
+  }
+ }
  function local(X,Y,Z,q=0){
   const pt=(x,y,z)=>{let [i,j]=spin(x,z,q);return [X+i,Y+y,Z+j]};
   const b=(x,y,z,w,h,d,c,m=1,a=0,l=0,j=0)=>box(...pt(x,y,z),w,h,d,c,m,q+a,l,j);
@@ -961,19 +1172,51 @@ function temples(){
       let dye=i%2?0xfce8ba:c;
       b(x,1.91,.802,.386,.014,.013,dye,4);
       for(let w=0;w<5;w++)e(x+.051*Math.cos(w*2*P/5),2.062+.051*Math.sin(w*2*P/5),.802,.079,.056,.013,dye,4,0,0,w*2*P/5);
-      if(j===0){
-       cup(x,.84,.04,i%2?ink:rice,1.33);
-       R(x,1.041,.04,x,1.069,.04,.167,i%2?0x597250:0x86442b,0,.149,16);
-       R(x,1.069,.04,x,1.078,.04,.157,oak,1,.153,18);
-       for(let k=0;k<4;k++){
-        let a=k*1.571+.71;
-        e(x+.087*Math.sin(a),1.105,.04+.087*Math.cos(a),.116,.089,.098,[rice,0xdcb791,peach,0x98a469][k],0)
-       }
+    }
+    if(!marketStock)marketStock=makeMarketStock()
+    const goods=marketStock,side=X>0?1:0,random=rng(2739+side*181+j*131)
+    // 6 independent settings fit inside the two canopy posts. The table surface
+    // is at .84 m, so both the foot rings and the raised trays sit flush.
+    for(let i=0;i<6;i++){
+     const index=i+side*6,x=(i-2.5)*.389,flair=(random()-.5)*.13
+     const place=(obj,dx,h,z,scale=1,yaw=0)=>{
+      const [X0,Z0]=spin(dx,z,flair)
+      obj(...pt(x+X0,.84+h,Z0+.047),scale,q+flair+yaw)
+     }
+     if(j===0){
+      const lifts=[0,2,1,0,1,2,1,0,2,1,2,0],lift=lifts[index],y=[.045,.099,.137][lift]
+      place(goods.trays[lift],0,0,0)
+      place(goods.plates[(i+2*side)%3],0,y+.001,0)
+      place(goods.leaf,0,y+.021,0,1,.65+random()*1.7)
+      const variety=[
+       [2,3,0],[1,4,2],[3,0,5],[4,2,1],[5,3,0],[0,1,3],
+       [3,2,4],[5,1,0],[2,4,3],[1,5,2],[0,3,1],[4,0,5]
+      ][index]
+      for(let k=0;k<3;k++){
+       const kind=variety[k],a=k*(2*P)/3+flair+.08*side
+       const sz=.915+.085*random()
+       place(goods.treats[kind],.080*Math.sin(a),y+.024,.080*Math.cos(a),sz,kind===5?-.12+random()*.24:kind===2?-.43+random()*.87:random()*2)
       }
-      else if(j===1){
-        for(let s of [-1,0,1])e(x,1.24+s*.121,0,.137,.143,.141,[green,rice,peach][s+1]);
-        R(x,.86,0,x,1.499,0,.016,oak,1)
-      }else{b(x,.99,0,.24,.285,.279,i%2?peach:green,4);b(x,.989,0,.049,.297,.291,rice,4)}
+     }else if(j===1){
+      place(goods.skewerTray,0,0,-.075)
+      for(let k=0;k<2;k++){
+       const t=k===0?(index%2):[2,3,4,1,5,3,0,4,1,5,3,2][index]
+       place(goods.dango[t],(k-.5)*.157,.101,-.063,.94+.07*random(),k?.15:-.31)
+      }
+      // A pair of seasonal sweets on a separate ceramic tasting dish.
+      place(goods.plates[(index+side)%3],0,0,.203,.78)
+      place(goods.leaf,0,.017,.203,.76,P*.5)
+      for(let k=0;k<2;k++)place(goods.treats[(index+k*3)%6],(k-.5)*.109,.020,.207,.74,-.2+.46*random())
+     }else{
+      const id=(i+2*side)%6
+      place(goods.packages[id],0,0,.173,1)
+      const back=(id+2)%6
+      place((i+side)%3!==1?goods.basePackages[back]:goods.packages[back],0,0,-.16,.94,-flair)
+      if((i+side)%3!==1){
+       const baseHeight=[.154,.197,.139,.163,.176,.136][back]+.054
+       place(goods.packages[(id+4)%6],0,baseHeight*.94+.003,-.16,.79,flair*.8)
+      }
+     }
     }
     shade(1.606,-1.371,2.993,red,1.59)
   }

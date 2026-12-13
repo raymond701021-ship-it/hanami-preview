@@ -528,12 +528,15 @@ void main(){
     albedo*=.87+.31*copper.g;
    }
  }
- bool skinSurface=M==30||M==32||(M>=36&&M<=39);
- if(M>=30&&M<=39){
-   vec3 pigment=texture(scanColor,vec3(U,(M==33||M==35)?9.:M==31?8.:M>=36?float(M-26):7.)).rgb;
+ bool skinSurface=M==30||M==32||(M>=60&&M<=76);
+ bool fabricSurface=M==31||M==35||M==77;
+ bool human=skinSurface||fabricSurface||M==33;
+ if(human){
+   float sheet=(M==33||M==35)?9.:M==31?8.:M>=60?float(M-50):7.;
+   vec3 pigment=texture(scanColor,vec3(U,sheet)).rgb;
    albedo=toSRGB(pigment)*C;
-   roughness=(M==31||M==35)?.83:M==33?.625:.65;
-   if(M==31||M==35){
+   roughness=fabricSurface?.83:M==33?.625:.65;
+   if(fabricSurface){
      float fiber=vnoise(U*1260.);
      albedo*=.97+.057*fiber;
      roughness+=.08*(fiber-.5);
@@ -542,6 +545,18 @@ void main(){
      float strand=vnoise(U*vec2(1800.,46.));
      albedo*=.92+.19*strand;
      roughness+=.065*(strand-.5);
+   }
+ }
+ if(M==50){
+   vec3 glaze=texture(scanColor,vec3(U,28.)).rgb;
+   albedo=toSRGB(glaze)*C;
+   int food=int(U.x*4.)+4*int(U.y*4.);
+   roughness=food==4?.27:(food==8||food==9||food==10)?.265:(food==2||food==5||food==7)?.41:food==15?.39:.69;
+   if(food<=7){
+     float grain=vnoise(U*vec2(2900.,2960.));
+     roughness+=.14*(grain-.5);
+     float h=dot(glaze,vec3(.26,.63,.11))+.22*grain;
+     n=normalize(n-.075*(normalize(dFdx(P)+vec3(1e-7))*dFdx(h)+normalize(dFdy(P)+vec3(1e-7))*dFdy(h)));
    }
  }
  // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
@@ -587,7 +602,7 @@ void main(){
    indirect+=vec3(.138,.111,.086)*facade*reflected*ao;
    if(M==3)indirect+=vec3(.023,.034,.058)*(1.-day)*(.52+.48*upward);
  }
- if(M>=30&&M<=39){
+ if(human){
    // At shaded actors, gather wide-angle bounce from translucent screens
    // and pale cloth. Retain the directional component of the probes.
    float shelter=1.-smoothstep(.24,.88,dot(skyAccess,vec3(.26,.61,.13)));
@@ -612,6 +627,10 @@ void main(){
  if(skinSurface){
    // Broad skin scatter around the terminator, restrained under lanterns.
    color+=rho*vec3(1.,.63,.45)*(.075*day*skyAccess+.135*sunlit*day*(1.-abs(nl)));
+ }
+ if(M==50){
+   float scattered=1.-smoothstep(.22,.87,dot(skyAccess,vec3(.26,.59,.15)));
+   color+=rho*day*(.06+.155*scattered)*vec3(.94,.89,.82)*(.4+.6*upward);
  }
  if(leaf){
   // Lit and transmitted sides share energy. Thin petals keep a cool skylight in tree shade.
@@ -670,7 +689,7 @@ void main(){
     vec3 lampF = f0+(1.-f0)*pow(1.-clamp(dot(V,halfDir),0.,1.),5.);
     response += lampF*(la2*localNL*.5/(den*den*max(.0001,lv+ll)));
    }
-   float localStrength=(M>=30&&M<40)?(skinSurface?.79:.67):1.;
+   float localStrength=human?(skinSurface?.79:.67):1.;
    color += response*lampColor*attenuation*flicker*(.15+1.51*(1.-day)*localStrength);
   }
  }
