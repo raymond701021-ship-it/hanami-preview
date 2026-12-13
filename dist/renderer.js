@@ -308,7 +308,11 @@ function renderer(canvas,gl,pictures=[],T){
    list.push(a.x,a.y,a.z,a.size,(a.c>>16&255)/255,(a.c>>8&255)/255,(a.c&255)/255)}
   if(!list.length)return;
   halos(v);glowBuffer=send(new Float32Array(list),glowBuffer,true);
-  attr(0,4,0,28);attr(1,3,16,28);G.depthMask(false);G.blendFunc(G.ONE,G.ONE);G.drawArrays(G.POINTS,0,list.length/7);G.depthMask(true)
+  // Opaque views can skip water entirely. Point lights must still add radiance,
+  // otherwise their black transparent borders overwrite the colour attachment.
+  attr(0,4,0,28);attr(1,3,16,28);G.depthMask(false);
+  G.enable(G.BLEND);G.blendEquation(G.FUNC_ADD);G.blendFunc(G.ONE,G.ONE);
+  G.drawArrays(G.POINTS,0,list.length/7);G.depthMask(true);G.disable(G.BLEND)
  }
  let shadowHr=-100,lastVP,lastReflect=-100,oldAngle=0,oldPitch=0,oldPosition,oldHour=-5;
  function frame(cam,t,dt){
