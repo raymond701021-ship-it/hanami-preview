@@ -39,11 +39,11 @@ void main(){
  P=pos*offsetSize.w;P.xz=R*P.xz;P+=offsetSize.xyz;
  N=normal;N.xz=R*N.xz;
  U=uv;M=int(rgba.a*255.+.5);C=rgba.rgb*tint;
- if(M==7||M==8||M==22||M==16||M==17||M==19||M==20){
+ if(M==7||M==8||M==22||M==16||M==17||M==19||M==20||M==26||M==27){
   float s=sin(dot(P.xz,vec2(.45,.39))+time*1.94)+.36*sin(time*3.26+P.x*.92);
-  float bend=M==20?U.y*U.y:clamp(pos.y*.95,0.,1.);
-  if(M==16||M==17||M==19)s=.92*sin(dot(offsetSize.xz,vec2(.21,.33))+time*.76+pos.y*.41)+.23*s;
-  float a=(M==16||M==17||M==19||M==20)?.084:.057;
+  float bend=M==26?U.x:(M==20||M==27)?U.y*U.y:clamp(pos.y*.95,0.,1.);
+  if(M==16||M==17||M==19||M==26)s=.92*sin(dot(offsetSize.xz,vec2(.21,.33))+time*.76+pos.y*.41)+.23*s;
+  float a=M==26?.021:M==27?.017:(M==16||M==17||M==19||M==20)?.084:.057;
   P.xz+=wind*(s*a*bend);P.y+=.012*cos(P.x+P.z+time*2.26)*bend;
  }
  if(M==21)P.z+=wind.x*.036*U.y*U.y*sin(P.x*4.+time*2.4);
@@ -64,18 +64,25 @@ vec3 worn(vec2 p,vec2 corner){
  vec2 u=corner*.5+.008+.483*abs(fract(p*.5)*2.-1.);
  return toSRGB(textureGrad(wearAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb);
 }
+uniform highp sampler2DArray finishColor;
+vec4 specimen(vec2 uv){
+ vec2 st=clamp(vec2(uv.x,1.-uv.y),.002,.998);
+ if(M==28)st=vec2(.004,.013)+st*vec2(.124,.302);
+ return texture(finishColor,vec3(st,float(M-20)));
+}
 float spray(vec2 uv){
+ if(M>=26&&M<=28)return specimen(uv).a-(M==27?.135:M==28?.41:.36);
  if(M==16)return texture(flowers,vec2(uv.x,1.-uv.y)).a-.312;
  if(M==19)return texture(pineTex,vec2(uv.x,1.-uv.y)).a-.31;
  if(M==20)return texture(grassTex,vec2(uv.x,1.-uv.y)).a-.30;
  return texture(leafTex,vec2(uv.x,1.-uv.y)).a-.40;
 }`;
-const depthFS=surfaces+`void main(){if((M==16||M==17||M==19||M==20)&&spray(U)<0.) discard;frag=vec4(1.);}`;
+const depthFS=surfaces+`void main(){if((M==16||M==17||M==19||M==20||(M>=26&&M<=28))&&spray(U)<0.) discard;frag=vec4(1.);}`;
 const surfaceFS=surfaces+`
 uniform highp sampler3D lightField;
 
 // Nine real SH coefficients convolved against the cosine lobe, from Pathway Morning.
-uniform highp sampler2DArray scanMap,scanColor,finishColor,finishDetail;
+uniform highp sampler2DArray scanMap,scanColor,finishDetail;
 uniform sampler2D fieldLight;
 vec3 skyIntegral(vec3 n){
  vec3 sky=vec3(3.135769,3.241359,3.39422)*.282095+
@@ -110,6 +117,22 @@ void pbrSample(int layer,vec2 st,float weight,float intensity,inout vec3 c,inout
  rough=clamp(metrics.g,.237,.925);
 }
 
+// Colour is decoded by SRGB8_ALPHA8. The companion texture is linear XY, roughness, AO.
+// Tangents follow the actual chart of each surface, including the bends of the trunk.
+void finish(int layer,vec2 st,vec3 tint,float weight,float strength,inout vec3 c,inout vec3 n,inout float occ,inout float rough){
+ vec2 gx=dFdx(st),gy=dFdy(st);
+ vec3 uvw=vec3(st,float(layer));
+ vec3 base=textureGrad(finishColor,uvw,gx,gy).rgb*tint;
+ vec4 params=textureGrad(finishDetail,uvw,gx,gy);
+ vec2 tilt=params.rg*2.-1.;
+ vec3 a=cross(dFdy(P),n),b=cross(n,dFdx(P));
+ vec3 T=a*gx.x+b*gy.x,B=-a*gx.y-b*gy.y;
+ float inv=inversesqrt(max(1.e-19,max(dot(T,T),dot(B,B))));
+ n=normalize(n*sqrt(max(.13,1.-dot(tilt,tilt)))+strength*inv*(T*tilt.x+B*tilt.y));
+ c=toSRGB(mix(fromSRGB(c),base,weight));
+ occ*=mix(1.,params.a,.91);
+ rough=clamp(mix(max(rough,0.),params.b,rough>0.?.70:1.),.25,.94);
+}
 vec4 probe(vec3 p){
  vec3 grid=(p.xzy+vec3(104.,102.,2.))/vec3(208.,248.,32.);
  vec4 v=texture(lightField,clamp(grid,vec3(.001),vec3(.999)));
@@ -203,6 +226,20 @@ void main(){
    albedo=mix(C*(.32+l*1.92),t*vec3(.66,.84,.69),.57)*(.76+.26*U.y+.15*clouds);
   }else {
    albedo=mix(C*(.18+l*1.65),t*vec3(.87,.95,.85),.51)*(.46+.67*smoothstep(.02,.85,U.y));
+  }
+ }
+ if(M>=26&&M<=28){
+  vec4 sprite=specimen(U);
+  if(sprite.a<(M==27?.135:M==28?.41:.36))discard;
+  albedo=toSRGB(sprite.rgb)*C;
+  if(M==26){
+    vec3 radial=vec3(2.*U.x-1.,.64,2.*U.y-1.);
+    n=normalize(.54*n+radial*.47);
+    albedo*=.949+.088*vnoise(world*1.36);
+  }
+  if(M==27){
+    n=normalize(.41*n+vec3(.73*(U.x-.5),.74,.29*(U.y-.5)));
+    albedo*=vec3(.79,.84,.75)*(.45+.6*smoothstep(.035,.82,U.y));
   }
  }
  if(M==21){
@@ -344,9 +381,58 @@ void main(){
   if(M==14)albedo*=.46+.89*atlas(world*.65,vec2(1,0));
   albedo*=.815+.29*vnoise(world*1.66)+.117*vnoise(world*17.)+.05*vnoise(world*65.);
  }
+ // Limit the first material pass to the entry and shrine facades.
+ bool shrineFront=abs(P.x)<10.8 && ((P.z>-.3&&P.z<21.6)||(P.z>-10.6&&P.z<=-.3&&P.y>4.36));
+ bool gateArea=abs(P.x)<6.86 && P.z>66.6 && P.z<81.5;
+ bool hero=shrineFront||gateArea;
+ if(M==25){
+   vec2 bark=vec2(U.x,-U.y*1.31);
+   float localAge=fbm(P.xz*.56+P.y*.37);
+   vec3 aged=vec3(.64,.68,.69)*(.69+.59*localAge);
+   finish(4,bark,aged,.94,.71,albedo,n,materialAO,roughness);
+   float lichen=smoothstep(.58,.78,fbm(P.xz*4.1+P.y*2.72)+.072*n.y);
+   albedo=mix(albedo,albedo*vec3(.81,1.26,.87),lichen);
+ }
+ if(hero){
+   if(M==1||M==12){
+    bool vermilion=C.r>C.g*1.96&&C.r>.51;
+    vec2 chart=M==12?U:U.yx;
+    float filmAge=fbm(world*.79+vec2(.33,-.51)*P.y);
+    if(vermilion){
+     float wear=smoothstep(.56,.75,filmAge+.087*vnoise(chart*vec2(56.,4.)));
+     vec3 colorant=mix(vec3(1.,1.04,.96),vec3(.61,.74,.79),wear);
+     finish(1,chart*vec2(.93,-.706),colorant,.73,.67,albedo,n,materialAO,roughness);
+     roughness+=.12*wear;
+    }else{
+     vec3 stain=fromSRGB(C)*vec3(1.16,1.94,3.4);
+     finish(0,chart*vec2(1.72,-.89),stain,.51,.46,albedo,n,materialAO,roughness);
+    }
+   }else if(M==2){
+    bool horizontal=abs(N.y)>.83;
+    vec2 cut=horizontal?P.xz:vec2(abs(N.x)>abs(N.z)?P.z:P.x,P.y);
+    bool path=horizontal && P.y<.81;
+    vec3 tint=vec3(.82,.80,.74)*(.62+.45*fbm(world*1.24));
+    finish(3,cut*vec2(1.23,-1.23),tint,path?.14:.61,path?.33:.62,albedo,n,materialAO,roughness);
+    if(!path){
+      float moss=smoothstep(.55,.805,fbm(world*2.4)+.111*max(0.,N.y));
+      albedo*=mix(vec3(1.),vec3(.65,.79,.44),moss*.66);
+    }
+   }else if(M==3){
+    vec2 field=abs(N.z)>abs(N.x)?P.xz:P.zx;
+    finish(2,field*vec2(.79,-.76),vec3(.625,.67,.74),.28,.32,albedo,n,materialAO,roughness);
+   }else if(M==4||M==5){
+    vec2 plane=vec2(abs(N.x)>abs(N.z)?P.z:P.x,P.y);
+    finish(5,plane*vec2(2.2,-2.2),fromSRGB(C)*1.18,.66,.235,albedo,n,materialAO,roughness);
+   }else if(M==13){
+    vec3 copper=worn(world*4.27,vec2(1,1));
+    patinaAge=mix(patinaAge,smoothstep(.0,.105,copper.g-copper.r),.31);
+    roughness=.255+.45*patinaAge+.11*copper.r;
+    albedo*=.87+.31*copper.g;
+   }
+ }
  // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
  const float invPi = .31830988618;
- bool bloomCard = M==16 || M==26;
+ bool bloomCard = M==16 || M==26 || M==28;
  bool leaf = M==7 || M==8 || M==22 || M==17 || M==19 || M==20 || M==27 || bloomCard;
  bool redLacquer = (M==1 || M==12) && C.r>.54 && C.r>2.03*C.g;
  vec3 geomN = normalize(N);
@@ -440,10 +526,16 @@ void main(){
   }
  }
  if(M==4) color += rho*lampColor*(1.-day)*(.047+.24*lampScatter);
+ if(hero&&M==4)color+=rho*day*skyIntegral(-n)*(.036+.102*max(0.,-nl)*sunlit);
  if(M==5){
   float fiber = .88+.15*vnoise(world*30.)+.039*sin(P.y*124.);
   float flicker = 1.+.042*sin(P.x*5.+time*5.)+.021*sin(time*17.);
   color = rho*fiber*flicker*(.63+.37*nv)*mix(3.45,.63,day)+lampColor*.034;
+  if(hero){
+   float rib=1.-smoothstep(.032,.146,abs(fract(P.y*21.)-.5));
+   color*=mix(.34+.94*nv,1.,.18)*(1.-rib*.31);
+   color+=rho*(indirect+.29*front*sunlit*day);
+  }
  }
  color = max(color,vec3(0.));
  if(M==9){

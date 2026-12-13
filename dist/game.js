@@ -258,10 +258,10 @@ window.addEventListener('hashchange',arrive);
 function selectArtwork(all,handheld){
  const core=all.slice(0,24)
  if(all.length===24)return core
- if(all.length!==62)throw Error('材質清單不一致')
- const start=handheld?24:43
- const extra=all.slice(start,start+19)
- // 12 material layers, three skies and two horizontal landscape strips.
+ if(all.length!==64)throw Error('材質清單不一致')
+ const start=handheld?24:44
+ const extra=all.slice(start,start+20)
+ // 12 material layers, three skies two landscape strips, blossom, grass and petals.
  return core.concat(extra)
 }
 function loadArtwork(url){
@@ -281,7 +281,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=2c674145e6');
+ const T=await import('./vendor/three.module.js?v=2021bede43');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');

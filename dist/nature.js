@@ -1,4 +1,31 @@
 // Extra shore planting and moss, animated wildlife and drifting petals.
+// Local cutouts for the A1 avenue, A3 forecourt and D1 orchard only.
+function detailedUnderstory(x,z){
+ return (abs(x)<12.35 && z>=4.6 && z<21) ||
+        (abs(x)<11.55 && z>=68 && (z<80.8 || (abs(x)<5.15 && z<86.5))) ||
+        (abs(x+55)<15.4 && abs(z-33)<12.65)
+}
+// Generate both levels from the same roots. The first two tufts persist in the distance.
+function grassSprays(seed,count,h,spread){
+ const sample=rng(seed),sprays=[];
+ for(let i=0;i<count;i++){
+  const a=i*2.39996+sample()*.75,r=spread*Math.sqrt((i+.45)/count),
+   H=h*(.67+.47*sample()),W=H*(1.02+sample()*.54),
+   color=blendColor(0xb4d5b4,0xf3f2c7,sample()*.9),
+   bend=(sample()-.5)*.51,lean=(sample()-.5)*.29;
+  sprays.push([sin(a)*r,.396*H,cos(a)*r,W,H,color,27,a,bend,lean])
+ }
+ return far=>{
+  for(let i=0;i<(far?Math.min(2,count):count);i++)card(...sprays[i])
+ }
+}
+function grassProfiles(seed,count,h,spread,range,cull){
+ const variants=Array.from({length:4},(_,k)=>{
+  const draw=grassSprays(seed+751*k,count,h*(.89+.065*k),spread);
+  return prefab(()=>draw(false),()=>draw(true),range,cull)
+ });
+ return (x,y,z,s,a,c)=>variants[Math.floor(abs(13.7*x-23.71*z+a)*3)%4](x,y,z,s,a,c)
+}
 function nature(){
  const r=rng(2247),c=(a)=>a[(a.length*r())|0];
  const shoreGrass=prefab(()=>{
@@ -11,7 +38,12 @@ function nature(){
    tri([x-.06,0,z],[x+.06,.07,z],[x+.13*cos(a),.23+r()*.36,z+.16*sin(a)],c([0x87984b,0x799550,0x657442]),7)
   }
  },()=>{},19,39);
- const moss=(x,y,z,s,a)=>{scannedStone(x,y+.1*s,z,.94*s,.56*s,.86*s,a,true);shoreGrass(x,y+.091*s,z,s,a)};
+ const stoneside=grassProfiles(1235,11,.325,.64,19,39);
+ const moss=(x,y,z,s,a)=>{
+  scannedStone(x,y+.1*s,z,.94*s,.56*s,.86*s,a,true);
+  if(detailedUnderstory(x,z))stoneside(x,y-.01,z,s,a);
+  else shoreGrass(x,y+.091*s,z,s,a)
+ };
  for(let i=0;i<175;i++){
   let a=r()*tau,x=cos(a)*27.4,z=37+sin(a)*13.4;
   if(abs(x)<4||x>11&&z>42||x< -22&&abs(z-39)<3||abs(z-26)<2&&x< -10||x>17&&abs(z-34)<3)continue;
@@ -42,6 +74,7 @@ function nature(){
    tri(p,l,z,c,7);tri(z,l,tip,c,7)
   }
  },()=>{},22,28)
+ const verge=grassProfiles(22611,5,.27,.14,22,28);
  for(let s of [-1,1]){
   for(let j=0;j<125;j++){
    let z=51+edging()*30;
@@ -54,7 +87,8 @@ function nature(){
   for(let j=0;j<470;j++){
    let z=53+edging()*55,x=s*(2.92+edging()**2*1.02);
    if(z>79&&z<90||z>96&&z<105)continue;
-   tuft(x,.01,z,.31+edging()*.52,edging()*tau)
+   const plant=detailedUnderstory(x,z)?verge:tuft;
+   plant(x,.01,z,.31+edging()*.52,edging()*tau)
   }
   for(let j=0;j<53;j++){
     let z=53+j*.61;
@@ -66,9 +100,17 @@ function nature(){
  const loose=prefab(()=>{for(let i=0;i<9;i++){
   let x=r()*.65,z=r()*.66;tri([x,.004,z],[x+.05,.008,z+.014],[x+.019,.004,z+.052],c([0xefbbc3,0xf1d7d4,0xe4b8b6]),0)
  }},()=>{},20,23);
+ const drop=rng(351),resting=prefab(()=>{
+  for(let i=0;i<9;i++){
+   const size=.024+.028*drop();
+   card(drop()*.66,.005+drop()*.003,drop()*.66,size*.82,size,
+    blendColor(0xffd8dc,0xfff8ee,drop()),28,drop()*tau,-pi*.5+(drop()-.5)*.15)
+  }
+ },()=>{},20,23);
  for(let i=0;i<2000;i++){
   let z=r()<.48?5+r()*16:54+r()*25,x=(r()<.5?-1:1)*(1-r()**3)*5.2;
-  loose(x,z<17?.078:.077,z,.44+r()*.8,r()*tau)
+  const scatter=detailedUnderstory(x,z)?resting:loose;
+  scatter(x,z<17?.078:.077,z,.44+r()*.8,r()*tau)
  }
  // Large raised rectangular floors identify covered spaces. Exclude open decks.
  const interiors=floors.filter(f=>f.w>3&&f.d>2.8&&abs(f.y-.54)<.03||f.y>16&&abs(f.x+32)<5);
@@ -85,6 +127,10 @@ function nature(){
    let phase=(b+t*(.043+.038*k)*(A===8?1.7:A===1?4:A?2.7:1))%1,y=ground(x,z)+H*(1-phase)+.2*sin(f);
    if(y<.12||hyp(x-mx,z-mz)<.42||sheltered(x,y,z))continue;
    let angle=t*(1.2+3.5*k)+a*38,h=(.025+j*.038)*Math.min(1,(1-phase)*8)*Math.min(1,phase*9),s=h*cos(angle),q=h*sin(angle),w=h*(A===2||A===7?.27:.65);
+   if(!A&&detailedUnderstory(x,z)){
+    if(h>.001)card(x,y,z,.75*h,h,blendColor(0xffdadf,0xfff8f4,j),28,f+angle*.31,angle,.4*sin(f));
+    continue
+   }
    let p=[x-s,y+.6*q,z-q*.57],e=[x+s,y-.5*q,z+.57*q],l=[x-w*sin(f),y+.43*h,z+w*cos(f)],g=[x+w*sin(f),y+.21*h,z-w*cos(f)];
    tri(p,e,l,pollen[A]);tri(p,g,e,pollen[A])
   }
@@ -104,7 +150,15 @@ function nature(){
   if(hour>17.5||hour<6.5)for(let i=0;i<110;i++){
    let [u,v,w]=petals[i],x=mx+(u*32+4050-mx+sin(t+v*58))%32-16,z=mz+(v*32+4050-mz+sin(t*.53+w*45))%32-16;
    let y=ground(x,z)+1.3+.84*sin(t*.83+i*.71);
-   if(sheltered(x,y,z))continue;let size=.047+.018*cos(t*3+i);ell(x,y,z,size,size,size,0xfbff85,5);glow(x,y,z,.58+.29*sin(t*2+i),0xdaff7a)
+   if(sheltered(x,y,z))continue;
+   if(detailedUnderstory(x,z)){
+    const fade=Math.min(1,Math.hypot(x-mx,y-my,z-mz)/2.3);
+    const pulse=.5+.5*sin(t*(1.53+.69*u)+i*2.4),core=(.004+.005*pulse)*fade;
+    ell(x,y,z,core,core*.84,core,0xfcffa9,5);
+    glow(x,y,z,(.048+.078*pulse)*fade,0xcbe981);
+    continue
+   }
+   let size=.047+.018*cos(t*3+i);ell(x,y,z,size,size,size,0xfbff85,5);glow(x,y,z,.58+.29*sin(t*2+i),0xdaff7a)
   }
  })
 }

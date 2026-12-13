@@ -20,22 +20,22 @@ function patina(){
   }
   for(let i=0;i<k;i++){
    let a=(rnd()-.5)*3.25,b=lo+(hi-lo)*rnd()*.91;
-   let len=Math.min(hi-b,(hi-lo)*(.057+.44*rnd()**2)),w=.004+.029*rnd()**3;
+   let len=Math.min(hi-b,(hi-lo)*(.057+.44*rnd()**2)),w=.0006+.0055*rnd()**3;
    let shade=[0x853322,0x762912,0xb13b20,0xd35833,0x813023,0x982c17][i%6];
    let p,q,drift=rnd()*.024-.012;
    for(let j=0;j<=6;j++){
     let t=j/6,y=b+len*t,f=.1+S(P*t),u=a+drift*t+.011*S(i*7+t*6)+.009*rnd();
     let A=point(u,y,.0021),B=point(u+w*f,y,.0022);
-    if(j){tri(p,q,A,shade,12);tri(A,q,B,shade,12)}
+    if(j&&i%5===1){tri(p,q,A,shade,12);tri(A,q,B,shade,12)}
     p=A;q=B
    }
   }
   for(let i=0;i<n;i++){
    let a=i*step,t=lo+.019+rnd()*.09,v=hi-.04-.09*rnd();
-   if(i%3===2)continue;
+   if(i%7!==2)continue;
    let p=point(a,t,.0008),q=point(a,v,.0008);
-   tri(p,point(a+.013,(v+t)/2,.0014),q,0x762713,12);
-   tri(p,q,point(a-.007,(v+t)/2,.0014),0xd86238,12)
+   tri(p,point(a+.004,(v+t)/2,.0014),q,0x762713,12);
+   tri(p,q,point(a-.002,(v+t)/2,.0014),0xd86238,12)
   }
  }
  // 六瓣座金的花瓣以斜面收邊，外沿留出未氧化的亮面。

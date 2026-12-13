@@ -286,7 +286,24 @@ function temples(){
   const R=(x,y,z,u,v,s,r,c,m=0,f=r,n=8)=>rod(...pt(x,y,z),...pt(u,v,s),r,c,m,f,n);
   const K=(x,y,z,w,d,h=3.3)=>{let [a,t,r]=pt(x,y,z),[i,j]=spin(w,d,q);block(a,r,Math.abs(i),Math.abs(j),t,t+h)};
   const F=(x,y,z,w,d)=>{let [a,t,r]=pt(x,y,z),[i,j]=spin(w,d,q);floor(a,r,Math.abs(i),Math.abs(j),t)};
-  const L=(x,y,z,s=1)=>{R(x,y-.37*s,z,x,y+.37*s,z,.19*s,dk,1);e(x,y,z,.52*s,.64*s,.52*s,0xff9144,5);for(let i=-1;i<2;i++)R(x,y+i*s*.17,z,x,y+(i+.08)*s*.17,z,(i?.226:.266)*s,red);glow(...pt(x,y,z),1.5*s,0xff7939)};
+  const L=(x,y,z,s=1)=>{
+   if(X===0&&Z===-4&&z>5){
+    // Paper stretched around thin bamboo hoops. Each rib changes the silhouette.
+    let profile=u=>s*(.185+.085*Math.pow(Math.max(0,1-u*u),.65));
+    const count=18;
+    for(let i=0;i<count;i++){
+     const a=i*2/count-1,b=(i+1)*2/count-1,base=y+.286*s*a,top=y+.286*s*b;
+     R(x,base,z,x,top,z,profile(a),0xfbb370,5,profile(b),30);
+     R(x,base,z,x,base+.0038*s,z,profile(a)+.0012*s,0x863a1d,1,profile(a)+.0013*s,30);
+    }
+    for(let k of [-1,1]){
+     const end=y+k*.289*s;
+     R(x,end-.027*s,z,x,end+.027*s,z,.187*s,ink,1,.187*s,28);
+     R(x,end-.003*s,z,x,end+.003*s,z,.189*s,0xc79b54,13,.189*s,28);
+    }
+    glow(...pt(x,y,z),1.2*s,0xff924f);return
+   }
+   R(x,y-.37*s,z,x,y+.37*s,z,.19*s,dk,1);e(x,y,z,.52*s,.64*s,.52*s,0xff9144,5);for(let i=-1;i<2;i++)R(x,y+i*s*.17,z,x,y+(i+.08)*s*.17,z,(i?.226:.266)*s,red);glow(...pt(x,y,z),1.5*s,0xff7939)};
   function face(w,h,c,open=0,windows=false){
    const panel=(a,t)=>{
     let x=(a+t)/2,u=t-a;

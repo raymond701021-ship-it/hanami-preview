@@ -83,8 +83,10 @@ function rod(x,y,z,X,Y,Z,r,col,m=0,R=r,N=8){
  let prev=u,A=add(a,mul(u,r)),B=add(b,mul(u,R));
  for(let i=1;i<=N;i++){
  let t=i*tau/N,f=add(mul(u,cos(t)),mul(l,sin(t))),C=add(a,mul(f,r)),D=add(b,mul(f,R)),q=unit(add(mul(add(f,prev),.5),mul(n,(r-R)/h)));
- if(N>=10){
-  const ua=tau*r*(i-1)/N,ub=tau*r*i/N,pa=unit(add(prev,mul(n,(r-R)/h))),pb=unit(add(f,mul(n,(r-R)/h)));
+ if(N>=10||m===25){
+  // Wrap a whole number of bark charts around each limb to close the seam.
+  const span=m===25?Math.max(1,Math.round(tau*r/.74)):tau*r;
+  const ua=span*(i-1)/N,ub=span*i/N,pa=unit(add(prev,mul(n,(r-R)/h))),pb=unit(add(f,mul(n,(r-R)/h)));
   d.v(C,pb,ub,0,col,m);d.v(A,pa,ua,0,col,m);d.v(B,pa,ua,h,col,m);
   d.v(C,pb,ub,0,col,m);d.v(B,pa,ua,h,col,m);d.v(D,pb,ub,h,col,m)
  }else quad(d,C,A,B,D,q,col,m,tau*r/N,h);

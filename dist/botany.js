@@ -425,13 +425,94 @@ function botany(){
        }
      }
    }
-   return prefab(()=>make(false),()=>make(true),29,186)
+   const original=prefab(()=>make(false),()=>make(true),29,186)
+   if(!cherry)return original
+   // Reuse the original crown anchors and the same planting stream. Only
+   // sample-area placements use the second mesh and its private seed.
+   function specimen(far){
+     const local=rng((t*2600793)|0),wood=0x584038
+     const limb=(a,b,w,W,n=6)=>{
+       const along=unit(sub(b,a))
+       rod(...sub(a,mul(along,.14*w)),...add(b,mul(along,.11*W)),w,wood,25,W,far?Math.max(4,n>>1):n)
+     }
+     const point=(a,b,u)=>pos(a,sub(b,a),u)
+     // A flared trunk, irregular root collar and a pair of asymmetric leaders.
+     const root=go(point(p,v,.38),t+1.3,.074),fork=go(point(v,head,.52),t-.55,.107)
+     limb(p,root,.449,.322,20);limb(root,v,.329,.283,18)
+     limb(v,fork,.277,.223,16);limb(fork,head,.228,.174,15)
+     for(let i=0;i<7;i++){
+       const angle=i*2.399+t,heel=go(p,angle,.34+.075*sin(i),.245)
+       if(!far){
+         limb(root,heel,.151,.102,9)
+         limb(heel,go(p,angle+.08*sin(i),.93+.28*cos(i),.081),.109,.032,8)
+       }
+     }
+     for(const [base,end,r,s] of chain){
+       const mid=go(point(base,end,.44),local()*tau,.034+r*.59,(local()-.44)*r)
+       const w=r*.52+s*.48
+       if(far)limb(base,end,r*.88,s*.91)
+       else{
+         limb(base,mid,r*.88,w*.94,r>.09?10:7)
+         limb(mid,end,w*.97,s*.91,r>.09?9:6)
+       }
+     }
+     // Irregular islands of blossoms leave light between the scaffold limbs.
+     // Both LODs use the same joints, including the drooping outer forks.
+     for(const [q,r,h,c] of heads){
+       const phase=local()*tau,arms=5+Math.floor(local()*3)
+       for(let i=0;i<arms;i++){
+         const angle=phase+i*2.399+(local()-.5)*.61
+         const reach=r*(.23+local()*.29),drop=h*(.54-local()*.96)
+         const knee=go(q,angle,reach*.55,drop*.38+.13)
+         const tip=go(knee,angle+.66*(local()-.5),reach*.52,drop*.62-.13)
+         const W=Math.min(1.58,r*(.413+local()*.189)),H=W*(.65+.2*local())
+         const tint=mix(c,0xfffaf5,.28+.21*local()),tilt=(local()-.5)*1.81,roll=(local()-.5)*1.1
+         const plane=1.57-angle+(local()-.5)*1.31
+         if(far){
+            card(...tip,W*1.21,H*1.17,tint,16,plane,tilt,roll)
+            continue
+         }
+         limb(q,knee,.027,.014,5);limb(knee,tip,.015,.0041,4)
+         sakuraSpray(...tip,W,H,tint,16,plane,tilt,roll,knee)
+         if(i%3===1)card(...knee,.79*W,.79*H,tint,16,plane+1.41,-tilt,.54*roll)
+         for(let j=0;j<3;j++){
+           const u=angle+(j===1?-.79:.64)+.56*sin(i+j*5),a=point(knee,tip,.19+j*.38)
+           const spur=go(a,u,.142+.10*cos(i+3*j),-.12+.116*sin(i-j))
+           stem(a,spur,.0045,wood,12)
+           branchCard(spur,.32+.135*(.5+.5*sin(t+u+i)),u,.63*sin(u*4.+j),-.31+.5*sin(i+j),tint)
+         }
+         if(i%3===0){
+           // Five separately cupped petals and pollen at the ends of two forks.
+           for(let j=0;j<2;j++){
+             const theta=angle+j*2.17,start=go(tip,theta,.078,-.036+.08*j)
+             stem(tip,start,.0025,wood,12,true)
+             for(let k=0;k<5;k++){
+                const phi=theta+k*tau/5,size=.024+.004*sin(phi*3.7)
+                floret((s,u)=>{
+                  const x=size*(s*cos(phi)-u*.50*sin(phi)),y=size*(s*sin(phi)+u*.5*cos(phi))
+                  return go(go(start,theta,x*.33,y),theta+1.571,x,size*(.27*s*s+.22*u*u))
+                },tint,0xfffaf2,0xbe6271,7)
+             }
+             dot(start,.0044,0xeeb25c,8)
+           }
+         }
+       }
+     }
+   }
+   original.specimen=prefab(()=>specimen(false),()=>specimen(true),29,186)
+   return original
+ }
+ // The horizontal branch cutout begins at U=.018 on its midline.
+ function branchCard(anchor,w,theta,pitch,roll,c){
+   const [x]=axes(-theta,pitch,roll)
+   const center=pos(anchor,x,w*.482)
+   card(...center,w,w*2/3,c,26,-theta,pitch,roll)
  }
  const sakura=Array.from({length:4},()=>deciduous(1)),
  maples=Array.from({length:3},()=>deciduous(2)),greens=Array.from({length:3},()=>deciduous(0))
 // Weeping cherry shoots grow from the same crown skeleton, with a suspended tip.
- function detailShoot(seed){
-  let r=rng(seed),forks=[];
+ function detailShoot(seed,sample=false){
+  let r=rng(seed),forks=[],bark=sample?25:12;
   function point(p,u,d,y){return [p[0]+d*cos(u),p[1]+y,p[2]+d*sin(u)]}
   let p=[0,0,0],b=point(p,0,1.5,1.44),knee=point(b,.27,1.54,.29),tip=point(knee,-.106,1.55,-.56);
   for(let j=0;j<12;j++){
@@ -440,9 +521,9 @@ function botany(){
    forks.push([root,joint,u,1.02+1.06*r(),r()*tau])
   }
   return prefab(()=>{
-   rod(...p,...b,.16,0x47332b,12,.079,10);
-   rod(...b,...knee,.089,0x49322e,12,.046,9);
-   rod(...knee,...tip,.054,0x473530,12,.019,8);
+   rod(...p,...b,.16,0x47332b,bark,.079,sample?13:10);
+   rod(...b,...knee,.089,0x49322e,bark,.046,sample?11:9);
+   rod(...knee,...tip,.054,0x473530,bark,.019,8);
    const blossom=(o,w,yaw,pitch,seed)=>{
     let [u,v,n]=axes(yaw,pitch,seed);
     const edge=(t,d,h)=>add(o,add(mul(n,h*w),add(mul(u,w*cos(t)*d),mul(v,w*sin(t)*d))));
@@ -454,29 +535,37 @@ function botany(){
     tri(edge(0,0,.12),edge(1,.235,.36),edge(4,.22,.37),0xd59d45,8)
    };
    for(let [root,joint,u,l,q] of forks){
-    rod(...root,...joint,.019,0x53392a,12,.007,5);
+    rod(...root,...joint,.019,0x53392a,bark,.007,5);
     let last=joint;
     for(let k=0;k<14;k++){
      let t=(k+1)/14,current=point(joint,u,.31*t*(2.-t)+.042*sin(t*7+q),-l*t);
      stem(last,current,.006*(1.15-.68*t),0x6b4231,7);
+     if(sample&&(k===2||k===7||k===12)){
+       branchCard(current,.336+.044*sin(q+k),u+(k===7?-1.:.8),.41*sin(q+k),-.89+.31*cos(q+k),0xffe1de)
+     }
      if(r()>.19)for(let j=0;j<(r()>.46?2:3);j++){
       let a=j*2.17+q+k*1.8,c=point(current,a,.052+r()*.058,-r()*.036);
-      stem(current,c,.0029,0x896146,7,true);blossom(c,.027+r()*.021,a+1.42,r()*1.64-.72,q+r())
+      stem(current,c,.0029,0x896146,7,true);blossom(c,(sample?.68:1)*(.027+r()*.021),a+1.42,r()*1.64-.72,q+r())
      }
      last=current
     }
    }
   },()=>{},18,27)
  }
- const trailing=[detailShoot(1435),detailShoot(1372)];
+ const trailing=[detailShoot(1435),detailShoot(1372)],specimenTrailing=[detailShoot(1435,true),detailShoot(1372,true)];
  let cherryCount=0;
  function tree(list,x,z,s,angle=a()){
     let b=ground(x,z)
-    pick(list)(x,b,z,s,angle);
+    const selected=pick(list),sample=list===sakura&&(
+       (abs(x)<11&&((z>=5&&z<=20)||(z>=69&&z<=78)))||
+       (abs(x+55)<15&&abs(z-33)<15))
+    const place=sample?selected.specimen:selected
+    place(x,b,z,s,angle);
     if(list===sakura&&((abs(x)<11&&z<80)||(x<-41&&abs(z-33)<15))){
      let toward=(x< -41?cherryCount*2.4:x<0?0:pi);
-     trailing[cherryCount%2](x,b+1.44*s,z,s*.92,toward-.47);
-     trailing[1-cherryCount%2](x,b+1.53*s,z,s*.76,toward+.83);
+     const shoots=sample?specimenTrailing:trailing;
+     shoots[cherryCount%2](x,b+1.44*s,z,s*.92,toward-.47);
+     shoots[1-cherryCount%2](x,b+1.53*s,z,s*.76,toward+.83);
      cherryCount++
     }
     block(x,z,.67*s,.67*s,b-.15,b+2.6*s)

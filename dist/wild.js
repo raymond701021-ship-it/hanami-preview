@@ -161,13 +161,16 @@ function wild(){
  });
  // Each tuft gets a curved, light-tipped foreground silhouette. Three
  // crossed cutouts carry the same profile through the middle distance.
- function tuft(kind){
+ function tuft(kind,cutout=false){
+  const sprigs=cutout?grassSprays(824+kind,5,.31,.245):null;
+  const stems=cutout?rng(9112):rnd;
   let reed=kind===1,daisy=kind===2,c=reed?0x68814b:0x76934c,H=reed?.85:.41,W=1.45*H;
   function make(far){
-   for(let j=0;j<3;j++)card(0,.396*H,0,W,H,c,20,j*1.047,.12*sin(j+kind));
+   if(cutout)sprigs(far);
+   else for(let j=0;j<3;j++)card(0,.396*H,0,W,H,c,20,j*1.047,.12*sin(j+kind));
    if(far)return;
    let root=[0,-.048,0];
-   for(let i=0;i<(reed?15:7);i++){
+   if(!cutout)for(let i=0;i<(reed?15:7);i++){
      let a=i*2.4,r=H*(.12+rnd()*.42),h=H*(.77+rnd()*.38)-r*.31,
        p=step(root,a,r*.21),q=step(p,a,r*.46,h*.72),t=step(p,a,r,h),
        w=reed?.026:.015,b=step(q,a+1.57,w),d=step(q,a-1.57,w);
@@ -175,7 +178,7 @@ function wild(){
      tri(b,d,t,tint(c,0xe3d67c,.14+rnd()*.32),7)
    }
    if(reed||daisy)for(let j=0;j<3;j++){
-    let a=j*2.4,p=step(root,a,H*(.14+.24*rnd()),H*(1.03+.45*rnd()));
+    let a=j*2.4,p=step(root,a,H*(.14+.24*stems()),H*(1.03+.45*stems()));
     tri(step(root,a,.013),step(root,a,-.013),p,0x68803b,7);
     tri(step(root,a+1.57,.01),step(root,a+1.57,-.01),p,0x8c9c48,7);
     if(reed){
@@ -196,7 +199,14 @@ function wild(){
   return prefab(()=>make(false),()=>make(true),reed?14:daisy?13:10,reed?55:29)
  }
  const herb=tuft(0),rush=tuft(1),bloom=tuft(2),
-  grass=(x,z,s,f=herb)=>f(x,height(x,z),z,s,angle(),tint(0xffedbf,0xc5e9ff,.5+.25*sin(x*.88+z*.32)+rnd()*.25)),
+  softHerb=grassProfiles(9704,6,.29,.246,13,32),softBloom=tuft(2,true),
+  grass=(x,z,s,f=herb)=>{
+   if(detailedUnderstory(x,z)){
+    if(f===herb)f=softHerb;
+    else if(f===bloom)f=softBloom
+   }
+   f(x,height(x,z),z,s,angle(),tint(0xffedbf,0xc5e9ff,.5+.25*sin(x*.88+z*.32)+rnd()*.25))
+  },
   bush=(x,z,s,f)=>f(x,height(x,z)-.04,z,s,angle(),tint(0xfff4ce,0xbcdefa,rnd()*.9));
  function fringe(x,z){
   return !reserved(x,z)&&pond(x,z)>1.006&&!inBed(x,z,-.51)&&clear(x,z,.14,.12)
@@ -275,5 +285,16 @@ function wild(){
       u=x+t*dx+w*dz/l,v=z+t*dz-w*dx/l;
     if(!reserved(u,v)&&pond(u,v)>1&&clear(u,v,.11,.09))grass(u,v,.32+rnd()*.53,j%11===0?bloom:herb)
    }
+ }
+ // Short, scattered growth fills the orchard between the old groups. This stream
+ // is independent of the world seed and the paths and tree roots stay clear.
+ const cover=rng(253618);
+ for(let j=0;j<3250;j++){
+  const x=-55+(cover()-.5)*30.65,z=33+(cover()-.5)*25.2;
+  if(!fringe(x,z)||!clear(x,z,.19,.15))continue;
+  const field=.52+.21*sin(x*1.7+z*.27)+.17*cos(x*.54-z*2.11);
+  if(cover()>.32+field)continue;
+  softHerb(x,height(x,z),z,.29+.46*field+.24*cover(),turn*cover(),
+   tint(0xc9ddc6,0xfff8dd,.14+.73*cover()))
  }
 }

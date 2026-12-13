@@ -56,7 +56,9 @@ function filmPipeline(canvas,gl,T){
   detach()
   // Sunny 16 reference at ISO 100. EV and the light calibration are in stops.
   const ev100=Math.log2(16*16*125)-Math.log2(Math.max(.001,v.exposure))
-  output.toneMappingExposure=.89*Math.pow(2,Math.log2(32000)-ev100)
+  const onApproach=Math.abs(v.eye[0])<11&&v.eye[2]>=1&&v.eye[2]<=23
+  const adaptation=onApproach?Math.min(1,(v.eye[2]-1)*.45,(23-v.eye[2])*.45,(11-Math.abs(v.eye[0]))*.36):0
+  output.toneMappingExposure=.89*(1+.34*(1-v.day)*adaptation)*Math.pow(2,Math.log2(32000)-ev100)
   uniforms.toneMappingExposure.value=output.toneMappingExposure
   for(const key of ['temporalWeight','solar','pixel','day','evening','time','aspect','zoom','focus','quality','exposure','aperture'])uniforms[key].value=v[key]
   uniforms.bufferScale.value=bufferScale
