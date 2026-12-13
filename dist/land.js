@@ -136,6 +136,90 @@ function terrain(){
  }
  function lantern(x,z){
  let y=ground(x,z)+.04;
+ // Paired Kasuga lanterns by the worship hall and the first gate.
+ // Keep the old light and collision anchors independent of the visible footing.
+ if(abs(x)===3.9 && [7,14,20,67,76].includes(z)){
+  const stone=0x88877d, edge=0x979386, recess=0x625f52, weathered=0x787966;
+  const baseY=ground(x,z), datum=z<=20?.0755:0;
+  // One continuous profile per carved block. The first and last points
+  // lie on the axis. The shade corners rise towards the six roof ridges.
+  function carve(rows,sides=32,steps=1){
+   const corner=(i,s,h,rise,turn)=>{
+    const a=tau*(i-.5)/sides,b=tau*(i+.5)/sides;
+    return [x+s*mix(sin(a),sin(b),turn),baseY+h+rise*(2*turn-1)**2,
+            z+s*mix(cos(a),cos(b),turn)]
+   };
+   for(let i=0;i<sides;i++){
+    let last;
+    for(const [h,s,c=stone,rise=0] of rows){
+     const arc=[];
+     for(let j=0;j<=steps;j++)arc.push(corner(i,s,h,rise,j/steps));
+     if(last)for(let j=0;j<steps;j++){
+      if(last.s>0)tri(last.arc[j],last.arc[j+1],arc[j+1],c,2);
+      if(s>0)tri(last.arc[j],arc[j+1],arc[j],c,2)
+     }
+     last={arc,s}
+    }
+   }
+  }
+  // Sink the rough lower edge below both the courtyard paving and the soil.
+  carve([[-.10,0],[-.10,.499,recess],[datum+.043,.499,0x706e60],
+   [datum+.073,.478,weathered],[datum+.082,.438,edge],[datum+.091,.421,recess],
+   [datum+.121,.422],[datum+.144,.391,edge],[.244,.326],[.244,0]],8);
+  carve([[.232,0],[.232,.342],[.262,.338],[.268,.308,edge],[.279,.302,recess],
+   [.292,.318],[.324,.294],[.357,.242],[.394,.207],[.409,.196],
+   [.424,.211,edge],[.446,.202],[.45,.176,recess],[.465,.169],
+   [.529,.154],[.978,.137],[.995,.153,edge],[1.024,.154],
+   [1.033,.14,recess],[1.044,.142],[1.058,.164],[1.085,.174],
+   [1.111,.183],[1.155,.228],[1.21,.322],[1.221,0]],32);
+  // Cut-stone shelf, drip groove and recessed window sill.
+  carve([[1.194,0],[1.194,.287],[1.231,.377,recess],[1.237,.403],
+   [1.255,.421],[1.305,.421],[1.317,.407,edge],[1.324,.353],
+   [1.338,.326,recess],[1.355,.328],[1.374,.31,edge],[1.374,0]],6);
+  carve([[1.352,0],[1.352,.304],[1.385,.305],[1.408,.272,edge],[1.408,0]],6);
+  // Six recessed washi panels with dark joinery. The stone piers face
+  // outward at the vertices and the middle of a window faces the approach.
+  for(let i=0;i<6;i++){
+   const a=i*pi/3,b=a+pi/6;
+   const pier=(h,w,d,r,c)=>box(x+r*sin(b),baseY+h,z+r*cos(b),w,d,w,c,2,b);
+   pier(1.624,.076,.474,.265,stone);
+   pier(1.427,.095,.055,.261,edge);
+   pier(1.818,.072,.104,.266,recess);
+   pier(1.839,.099,.045,.26,edge);
+   const pane=(offset,h,r,w,d,thickness,c,m=1)=>
+    box(x+r*sin(a)+offset*cos(a),baseY+h,z+r*cos(a)-offset*sin(a),w,d,thickness,c,m,a);
+   pane(0,1.621,.189,.222,.462,.018,0xffc480,5);
+   for(let sign of [-1,1]){
+    pane(.1*sign,1.619,.208,.021,.428,.024,0x4c3824);
+    pane(0,1.62+.165*sign,.212,.211,.016,.02,0x523822);
+    pane(0,1.62+.198*sign,.212,.216,.022,.027,0x483824)
+   }
+   if(i%3!==0)pane(0,1.62,.204,.013,.35,.012,0x533f27);
+   else pane(0,1.649,.205,.20,.011,.012,0x644328)
+  }
+  carve([[1.833,0],[1.833,.281,recess],[1.858,.309],[1.889,.309],
+   [1.897,.341,edge],[1.931,.36,recess],[1.94,0]],6);
+  carve([[1.924,0],[1.924,.352,recess],[1.941,.417,recess,.009],
+   [1.951,.494,weathered,.027],[1.951,.531,recess,.046],[1.963,.547,weathered,.051],
+   [2.011,.547,weathered,.054],[2.025,.529,edge,.051],[2.034,.467,weathered,.038],
+   [2.057,.381,weathered,.029],[2.098,.306,weathered,.016],[2.15,.24,stone,.008],
+   [2.211,.184,stone,.004],[2.242,.147],[2.245,0]],6,8);
+  // Curved jewel finial on a separate, turned lotus seat.
+  carve([[2.226,0],[2.226,.136],[2.254,.15],[2.271,.147,edge],
+   [2.282,.099,recess],[2.299,.087],[2.317,.093],[2.325,.127],
+   [2.348,.137],[2.367,.119],[2.382,.071,recess],[2.396,.078],
+   [2.413,.101],[2.441,.113],[2.476,.115],[2.513,.102],[2.553,.072],
+   [2.591,.038],[2.628,.012],[2.646,0]],24);
+  // Same nine pairs of terrain RNG samples as the original moss patches.
+  for(let i=0;i<9;i++){
+   const a=r()*tau,w=.056+.077*r(),side=a*3/pi,corner=2*abs(side-Math.round(side));
+   const radius=.357/cos(corner*pi/6);
+   ell(x+radius*sin(a),baseY+2.043+.032*corner*corner,z+radius*cos(a),
+       w,.024,.064,0x66733f,15,a,.29)
+  }
+  glow(x,y+1.59,z,1.45,0xff9137);block(x,z,.55,.55,y-.15,y+2.35);
+  return
+ }
  const ring=(lo,hi,b,t,c=0x817f72,k=24)=>rod(x,y+lo,z,x,y+hi,z,b,c,2,t,k);
  ring(-.18,.08,.54,.54,0x676859,20);ring(.08,.17,.53,.43,0x89887d,20);
  ring(.17,.23,.39,.39);ring(.23,.36,.365,.23);ring(.36,.394,.246,.22);

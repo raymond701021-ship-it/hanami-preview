@@ -366,6 +366,37 @@ function botany(){
      sakuraSpray(...d,r*f*(m===16?.76:1),h*(f+(m===16?-.064:.13)),mix(c,0xfffaca,R()*.16),m,1.57-t+R()*.9-.45,R()*(m===16?1.69:1.07)-(m===16?.81:.51),m===16?.71*sin(a()+t):a(),!far?p:false)
    }
  }
+ // Carry a single bark chart along a branch. Re-projecting the preceding
+ // ring axis onto each tangent plane avoids flipping UVs at vertical bends.
+ function barkSweep(nodes,radii,sides,phase){
+   const mesh=bucket(nodes[0][0],nodes[0][2],25),end=nodes.length-1,
+     wraps=Math.max(1,Math.round(tau*radii[0]/.74)),tone=0x584038
+   let radial,prior,v=.45+.38*cos(phase*2.41)
+   for(let i=0;i<=end;i++){
+     const p=nodes[i],lo=Math.max(0,i-1),hi=Math.min(end,i+1)
+     const d=sub(nodes[hi],nodes[lo]),axis=unit(d),length=Math.hypot(...d)
+     const taper=(radii[lo]-radii[hi])/Math.max(.001,length)
+     if(i)v+=Math.hypot(...sub(p,nodes[lo]))
+     radial=radial?unit(cross(axis,cross(radial,axis))):along(axis)[0]
+     const side=cross(radial,axis),ring=[]
+     for(let k=0;k<=sides;k++){
+       const theta=tau*(k%sides)/sides+phase+.173*sin(v*1.33+phase)
+       const outward=add(mul(radial,cos(theta)),mul(side,sin(theta)))
+       const radius=radii[i]*(1+.044*cos(theta*3+v*1.62)+.028*sin(theta*5-v))
+       const normal=unit(add(outward,mul(axis,taper)))
+       ring.push([pos(p,outward,radius),normal,wraps*k/sides,v])
+       if(prior&&k){
+          for(const a of [prior[k],prior[k-1],ring[k-1],prior[k],ring[k-1],ring[k]])mesh.v(...a,tone,25)
+       }
+     }
+     prior=ring
+   }
+   // Close only the terminal ring. Every base joins wood or enters the soil.
+   const axis=unit(sub(nodes[end],nodes[end-1]))
+   for(let k=0;k<sides;k++){
+     mesh.v(...prior[k+1],tone,25);mesh.v(...prior[k],tone,25);mesh.v(nodes[end],axis,0,v,tone,25)
+   }
+ }
  function deciduous(type){
    let cherry=type===1,maple=type===2,
     trunk=cherry?0x523834:maple?0x513229:0x5e4632,
@@ -431,29 +462,49 @@ function botany(){
    // sample-area placements use the second mesh and its private seed.
    function specimen(far){
      const local=rng((t*2600793)|0),wood=0x584038
-     const limb=(a,b,w,W,n=6)=>{
-       const along=unit(sub(b,a))
-       rod(...sub(a,mul(along,.14*w)),...add(b,mul(along,.11*W)),w,wood,25,W,far?Math.max(4,n>>1):n)
-     }
      const point=(a,b,u)=>pos(a,sub(b,a),u)
-     // A flared trunk, irregular root collar and a pair of asymmetric leaders.
      const root=go(point(p,v,.38),t+1.3,.074),fork=go(point(v,head,.52),t-.55,.107)
-     limb(p,root,.449,.322,20);limb(root,v,.329,.283,18)
-     limb(v,fork,.277,.223,16);limb(fork,head,.228,.174,15)
-     for(let i=0;i<7;i++){
+     const neck=go(point(root,v,.61),t+1.05,.067)
+     const shoulder=go(point(v,fork,.38),t+1.66,.05)
+     const crown=go(point(fork,head,.47),t+1.64,.065)
+     if(far)barkSweep([p,root,v,fork,head],[.423,.305,.263,.208,.157],8,t)
+     else barkSweep([p,go(point(p,root,.29),t,.024),root,neck,v,shoulder,fork,crown,head],
+       [.446,.364,.313,.252,.267,.224,.203,.171,.162],16,t)
+     if(!far)for(let i=0;i<7;i++){
        const angle=i*2.399+t,heel=go(p,angle,.34+.075*sin(i),.245)
-       if(!far){
-         limb(root,heel,.151,.102,9)
-         limb(heel,go(p,angle+.08*sin(i),.93+.28*cos(i),.081),.109,.032,8)
-       }
+       const base=go(root,angle,.127,.1*cos(angle*3))
+       const tip=go(p,angle+.08*sin(i),.93+.28*cos(i),.081)
+       barkSweep([base,go(point(base,heel,.56),angle,-.035),heel,tip],[.147,.117,.094,.024],7,angle)
      }
+     const twigs=new Map()
+     // A leader continues through its first elbow. The other shoots emerge
+     // from staggered points on the wood rather than an identical radial hub.
+     let leader,leaderPhase
      for(const [base,end,r,s] of chain){
-       const mid=go(point(base,end,.44),local()*tau,.034+r*.59,(local()-.44)*r)
-       const w=r*.52+s*.48
-       if(far)limb(base,end,r*.88,s*.91)
-       else{
-         limb(base,mid,r*.88,w*.94,r>.09?10:7)
-         limb(mid,end,w*.97,s*.91,r>.09?9:6)
+       const angle=local()*tau,shift=(local()-.44)*r
+       if(r===.181){
+         const origin=base===v?point(neck,v,.58+.39*sin(angle)):point(fork,head,.64+.32*sin(angle))
+         const A=go(point(origin,end,.27),angle,.091,.102+shift)
+         const B=go(point(origin,end,.62),angle+.481,.127,-.073+shift)
+         leader=[origin,A,B,end];leaderPhase=angle
+       }else if(r===.12){
+         const C=go(point(base,end,.35),angle,.117,.038+shift)
+         const D=go(point(base,end,.72),angle+.63,.091,-.067+shift)
+         const [o,A,B]=leader
+         if(far)barkSweep([o,base,end],[.148,.082,.052],5,leaderPhase)
+         else barkSweep([o,A,B,base,C,D,end],[.154,.128,.115,.089,.081,.063,.048],9,leaderPhase)
+         twigs.set(end,D)
+       }else if(r===.175){
+         const o=point(fork,head,.72+.26*cos(angle))
+         const A=go(point(o,end,.19),angle,.167),B=go(point(o,end,.37),angle+.46,.197)
+         const C=go(point(o,end,.62),angle+2.15,.206),D=go(point(o,end,.82),angle+2.94,.169)
+         if(far)barkSweep([o,B,end],[.118,.073,.024],4,angle)
+         else barkSweep([o,A,B,C,D,end],[.126,.101,.073,.058,.038,.021],8,angle)
+       }else{
+         const o=point(twigs.get(base),base,.58+.42*cos(angle))
+         const A=go(point(o,end,.34),angle,.098,.072+shift),B=go(point(o,end,.71),angle+.84,.072,-.052+shift)
+         if(far)barkSweep([base,end],[.044,.015],4,angle)
+         else barkSweep([o,A,B,end],[.047,.035,.022,.012],5,angle)
        }
      }
      // Irregular islands of blossoms leave light between the scaffold limbs.
@@ -467,18 +518,19 @@ function botany(){
          const tip=go(knee,angle+.66*(local()-.5),reach*.52,drop*.62-.13)
          const W=Math.min(1.58,r*(.413+local()*.189)),H=W*(.65+.2*local())
          const tint=mix(c,0xfffaf5,.28+.21*local()),tilt=(local()-.5)*1.81,roll=(local()-.5)*1.1
-         const plane=1.57-angle+(local()-.5)*1.31
+         const plane=1.57-angle+(local()-.5)*1.31+.37*sin(angle*2.13+phase),bank=roll+.39*cos(i*1.582+phase)
          if(far){
-            card(...tip,W*1.21,H*1.17,tint,16,plane,tilt,roll)
+            card(...tip,W*1.21,H*1.17,tint,16,plane,tilt,bank)
             continue
          }
-         limb(q,knee,.027,.014,5);limb(knee,tip,.015,.0041,4)
-         sakuraSpray(...tip,W,H,tint,16,plane,tilt,roll,knee)
-         if(i%3===1)card(...knee,.79*W,.79*H,tint,16,plane+1.41,-tilt,.54*roll)
+         const bend=go(point(q,knee,.45),angle+1.57,.063*sin(i+phase),.062*cos(phase+i))
+         barkSweep([q,bend,knee,tip],[.0145,.011,.0068,.0024],4,angle)
+         sakuraSpray(...tip,W,H,tint,16,plane,tilt*.71,bank,knee)
+         if(i%3===1)sakuraSpray(...knee,.76*W,.76*H,tint,16,plane+1.24,-tilt*.68,.73*bank+.21,bend)
          for(let j=0;j<3;j++){
            const u=angle+(j===1?-.79:.64)+.56*sin(i+j*5),a=point(knee,tip,.19+j*.38)
            const spur=go(a,u,.142+.10*cos(i+3*j),-.12+.116*sin(i-j))
-           stem(a,spur,.0045,wood,12)
+           stem(a,spur,.0029,wood,12)
            branchCard(spur,.32+.135*(.5+.5*sin(t+u+i)),u,.63*sin(u*4.+j),-.31+.5*sin(i+j),tint)
          }
          if(i%3===0){
@@ -521,9 +573,17 @@ function botany(){
    forks.push([root,joint,u,1.02+1.06*r(),r()*tau])
   }
   return prefab(()=>{
-   rod(...p,...b,.16,0x47332b,bark,.079,sample?13:10);
-   rod(...b,...knee,.089,0x49322e,bark,.046,sample?11:9);
-   rod(...knee,...tip,.054,0x473530,bark,.019,8);
+   if(sample){
+     const A=go(pos(p,sub(b,p),.32),1.25,.136,.121)
+     const B=go(pos(p,sub(b,p),.68),-.87,.093,-.056)
+     const C=go(pos(b,sub(knee,b),.52),1.74,.089,.082)
+     const D=go(pos(knee,sub(tip,knee),.47),-1.54,.063,.107)
+     barkSweep([p,A,B,b,C,knee,D,tip],[.128,.103,.085,.071,.052,.036,.024,.012],9,seed*.031)
+   }else{
+     rod(...p,...b,.16,0x47332b,bark,.079,10);
+     rod(...b,...knee,.089,0x49322e,bark,.046,9);
+     rod(...knee,...tip,.054,0x473530,bark,.019,8);
+   }
    const blossom=(o,w,yaw,pitch,seed)=>{
     let [u,v,n]=axes(yaw,pitch,seed);
     const edge=(t,d,h)=>add(o,add(mul(n,h*w),add(mul(u,w*cos(t)*d),mul(v,w*sin(t)*d))));
@@ -535,11 +595,18 @@ function botany(){
     tri(edge(0,0,.12),edge(1,.235,.36),edge(4,.22,.37),0xd59d45,8)
    };
    for(let [root,joint,u,l,q] of forks){
-    rod(...root,...joint,.019,0x53392a,bark,.007,5);
+    if(sample){
+      const start=root[0]<knee[0]?b:knee,end=root[0]<knee[0]?knee:tip
+      const first=start===b,frac=clamp((root[0]-start[0])/(end[0]-start[0]))
+      const offset=first?[1.74,.089,.082,.52]:[-1.54,.063,.107,.47]
+      const amt=Math.min(frac/offset[3],(1-frac)/(1-offset[3]))
+      const anchor=go(root,offset[0],offset[1]*amt,offset[2]*amt)
+      barkSweep([anchor,go(pos(anchor,sub(joint,anchor),.5),u+1.5,.074,.066),joint],[.013,.009,.004],4,q)
+    }else rod(...root,...joint,.019,0x53392a,bark,.007,5);
     let last=joint;
     for(let k=0;k<14;k++){
      let t=(k+1)/14,current=point(joint,u,.31*t*(2.-t)+.042*sin(t*7+q),-l*t);
-     stem(last,current,.006*(1.15-.68*t),0x6b4231,7);
+     stem(last,current,(sample?.0036:.006)*(1.15-.68*t),0x6b4231,7);
      if(sample&&(k===2||k===7||k===12)){
        branchCard(current,.336+.044*sin(q+k),u+(k===7?-1.:.8),.41*sin(q+k),-.89+.31*cos(q+k),0xffe1de)
      }

@@ -162,7 +162,7 @@ function wild(){
  // Each tuft gets a curved, light-tipped foreground silhouette. Three
  // crossed cutouts carry the same profile through the middle distance.
  function tuft(kind,cutout=false){
-  const sprigs=cutout?grassSprays(824+kind,5,.31,.245):null;
+  const sprigs=cutout?grassSprays(824+kind,6,.348,.231):null;
   const stems=cutout?rng(9112):rnd;
   let reed=kind===1,daisy=kind===2,c=reed?0x68814b:0x76934c,H=reed?.85:.41,W=1.45*H;
   function make(far){
@@ -199,13 +199,15 @@ function wild(){
   return prefab(()=>make(false),()=>make(true),reed?14:daisy?13:10,reed?55:29)
  }
  const herb=tuft(0),rush=tuft(1),bloom=tuft(2),
-  softHerb=grassProfiles(9704,6,.29,.246,13,32),softBloom=tuft(2,true),
+  softHerb=grassProfiles(9704,7,.359,.225,16,35),softBloom=tuft(2,true),
   grass=(x,z,s,f=herb)=>{
    if(detailedUnderstory(x,z)){
     if(f===herb)f=softHerb;
     else if(f===bloom)f=softBloom
    }
-   f(x,height(x,z),z,s,angle(),tint(0xffedbf,0xc5e9ff,.5+.25*sin(x*.88+z*.32)+rnd()*.25))
+   const yaw=angle(),shade=.5+.25*sin(x*.88+z*.32)+rnd()*.25;
+   const soft=f===softHerb||f===softBloom;
+   f(x,height(x,z),z,s,yaw,soft?tint(0xfff6e4,0xedfffd,shade):tint(0xffedbf,0xc5e9ff,shade))
   },
   bush=(x,z,s,f)=>f(x,height(x,z)-.04,z,s,angle(),tint(0xfff4ce,0xbcdefa,rnd()*.9));
  function fringe(x,z){
@@ -288,13 +290,14 @@ function wild(){
  }
  // Short, scattered growth fills the orchard between the old groups. This stream
  // is independent of the world seed and the paths and tree roots stay clear.
- const cover=rng(253618);
- for(let j=0;j<3250;j++){
+ const cover=rng(253618),sward=grassProfiles(63131,6,.282,.204,14,33);
+ for(let j=0;j<5910;j++){
   const x=-55+(cover()-.5)*30.65,z=33+(cover()-.5)*25.2;
   if(!fringe(x,z)||!clear(x,z,.19,.15))continue;
   const field=.52+.21*sin(x*1.7+z*.27)+.17*cos(x*.54-z*2.11);
-  if(cover()>.32+field)continue;
-  softHerb(x,height(x,z),z,.29+.46*field+.24*cover(),turn*cover(),
-   tint(0xc9ddc6,0xfff8dd,.14+.73*cover()))
+  if(cover()>.57+field*.63)continue;
+  const patch=cover()<.25*field?softHerb:sward;
+  const scale=.66+.4*field+.32*cover();
+  patch(x,height(x,z),z,scale,turn*cover(),tint(0xe2ffef,0xfffbdc,.14+.73*cover()))
  }
 }

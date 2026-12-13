@@ -5,23 +5,27 @@ function detailedUnderstory(x,z){
         (abs(x)<11.55 && z>=68 && (z<80.8 || (abs(x)<5.15 && z<86.5))) ||
         (abs(x+55)<15.4 && abs(z-33)<12.65)
 }
-// Generate both levels from the same roots. The first two tufts persist in the distance.
-function grassSprays(seed,count,h,spread){
+// Generate both levels from the same roots. The first three tufts persist in the distance.
+function grassSprays(seed,count,h,spread,inner=0){
  const sample=rng(seed),sprays=[];
  for(let i=0;i<count;i++){
-  const a=i*2.39996+sample()*.75,r=spread*Math.sqrt((i+.45)/count),
-   H=h*(.67+.47*sample()),W=H*(1.02+sample()*.54),
-   color=blendColor(0xb4d5b4,0xf3f2c7,sample()*.9),
-   bend=(sample()-.5)*.51,lean=(sample()-.5)*.29;
-  sprays.push([sin(a)*r,.396*H,cos(a)*r,W,H,color,27,a,bend,lean])
+  // Keep each root on the terrain even when the clump leans outwards.
+  // Retain well-separated anchors in the distant mesh.
+  const a=i*2.39996+sample()*.75,r=mix(inner,spread,Math.sqrt((sample()+i*3.73/count)%1)),
+   low=(i%3)===1,H=h*(.77+.45*sample())*(low?.80:1),
+   W=H*(1.18+sample()*.49),color=blendColor(0xe3ffee,0xfff7d9,sample()*.93),
+   bend=low?.54+sample()*.51:.08+.39*sample(),lean=(sample()-.5)*.5,
+   yaw=a+.69*(sample()-.5),axis=axes(yaw,bend,lean)[1],rise=H*.449;
+  sprays.push([sin(a)*r+axis[0]*rise,axis[1]*rise,cos(a)*r+axis[2]*rise,
+    W,H,color,27,yaw,bend,lean])
  }
  return far=>{
-  for(let i=0;i<(far?Math.min(2,count):count);i++)card(...sprays[i])
+  for(let i=0;i<(far?Math.min(3,count):count);i++)card(...sprays[i])
  }
 }
-function grassProfiles(seed,count,h,spread,range,cull){
+function grassProfiles(seed,count,h,spread,range,cull,inner=0){
  const variants=Array.from({length:4},(_,k)=>{
-  const draw=grassSprays(seed+751*k,count,h*(.89+.065*k),spread);
+  const draw=grassSprays(seed+751*k,count,h*(.89+.065*k),spread,inner);
   return prefab(()=>draw(false),()=>draw(true),range,cull)
  });
  return (x,y,z,s,a,c)=>variants[Math.floor(abs(13.7*x-23.71*z+a)*3)%4](x,y,z,s,a,c)
@@ -38,10 +42,22 @@ function nature(){
    tri([x-.06,0,z],[x+.06,.07,z],[x+.13*cos(a),.23+r()*.36,z+.16*sin(a)],c([0x87984b,0x799550,0x657442]),7)
   }
  },()=>{},19,39);
- const stoneside=grassProfiles(1235,11,.325,.64,19,39);
+ const stoneside=grassProfiles(1235,14,.395,.77,19,39,.38);
+ function stoneBed(x,y,z){
+  // The court slab and cross paths sit above the terrain mesh.
+  if(abs(x)<13 && z>=2.5 && z<17.5)return .0755;
+  for(const {points,width} of lines)for(let i=1;i<points.length;i++){
+   const [u,v]=points[i-1],dx=points[i][0]-u,dz=points[i][1]-v;
+   const t=clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1));
+   if((x-u-t*dx)**2+(z-v-t*dz)**2<width*width*.25)return .071;
+  }
+  return y
+ }
  const moss=(x,y,z,s,a)=>{
   scannedStone(x,y+.1*s,z,.94*s,.56*s,.86*s,a,true);
-  if(detailedUnderstory(x,z))stoneside(x,y-.01,z,s,a);
+  if(detailedUnderstory(x,z)){
+   stoneside(x,stoneBed(x,y,z),z,s,a)
+  }
   else shoreGrass(x,y+.091*s,z,s,a)
  };
  for(let i=0;i<175;i++){
@@ -74,7 +90,7 @@ function nature(){
    tri(p,l,z,c,7);tri(z,l,tip,c,7)
   }
  },()=>{},22,28)
- const verge=grassProfiles(22611,5,.27,.14,22,28);
+ const verge=grassProfiles(22611,6,.34,.165,22,28);
  for(let s of [-1,1]){
   for(let j=0;j<125;j++){
    let z=51+edging()*30;
@@ -151,11 +167,12 @@ function nature(){
    let [u,v,w]=petals[i],x=mx+(u*32+4050-mx+sin(t+v*58))%32-16,z=mz+(v*32+4050-mz+sin(t*.53+w*45))%32-16;
    let y=ground(x,z)+1.3+.84*sin(t*.83+i*.71);
    if(sheltered(x,y,z))continue;
-   if(detailedUnderstory(x,z)){
+   // Keep the same small glow when a firefly moves past the edge of the forecourt.
+   if(detailedUnderstory(x,z)||detailedUnderstory(mx,mz)){
     const fade=Math.min(1,Math.hypot(x-mx,y-my,z-mz)/2.3);
     const pulse=.5+.5*sin(t*(1.53+.69*u)+i*2.4),core=(.004+.005*pulse)*fade;
     ell(x,y,z,core,core*.84,core,0xfcffa9,5);
-    glow(x,y,z,(.048+.078*pulse)*fade,0xcbe981);
+    glow(x,y,z,(.038+.067*pulse)*fade,0xcbe981);
     continue
    }
    let size=.047+.018*cos(t*3+i);ell(x,y,z,size,size,size,0xfbff85,5);glow(x,y,z,.58+.29*sin(t*2+i),0xdaff7a)

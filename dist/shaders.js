@@ -71,7 +71,7 @@ vec4 specimen(vec2 uv){
  return texture(finishColor,vec3(st,float(M-20)));
 }
 float spray(vec2 uv){
- if(M>=26&&M<=28)return specimen(uv).a-(M==27?.135:M==28?.41:.36);
+ if(M>=26&&M<=28)return specimen(uv).a-(M==27?.096:M==28?.41:.36);
  if(M==16)return texture(flowers,vec2(uv.x,1.-uv.y)).a-.312;
  if(M==19)return texture(pineTex,vec2(uv.x,1.-uv.y)).a-.31;
  if(M==20)return texture(grassTex,vec2(uv.x,1.-uv.y)).a-.30;
@@ -230,8 +230,11 @@ void main(){
  }
  if(M>=26&&M<=28){
   vec4 sprite=specimen(U);
-  if(sprite.a<(M==27?.135:M==28?.41:.36))discard;
-  albedo=toSRGB(sprite.rgb)*C;
+  if(sprite.a<(M==27?.096:M==28?.41:.36))discard;
+  // Transparent texels contribute zero radiance to the mip chain.
+  // Recover the covered colour, with a lower bound to avoid amplifying cutout noise.
+  float coverage=max(sprite.a,M==27?.21:.52);
+  albedo=toSRGB(sprite.rgb/mix(1.,coverage,M==27?.94:.73))*C;
   if(M==26){
     vec3 radial=vec3(2.*U.x-1.,.64,2.*U.y-1.);
     n=normalize(.54*n+radial*.47);
@@ -239,7 +242,8 @@ void main(){
   }
   if(M==27){
     n=normalize(.41*n+vec3(.73*(U.x-.5),.74,.29*(U.y-.5)));
-    albedo*=vec3(.79,.84,.75)*(.45+.6*smoothstep(.035,.82,U.y));
+    albedo=mix(albedo,vec3(.40,.53,.267),.19);
+    albedo*=vec3(.87,1.075,.88)*(.78+.31*smoothstep(.0,.65,U.y));
   }
  }
  if(M==21){
@@ -385,10 +389,31 @@ void main(){
  bool shrineFront=abs(P.x)<10.8 && ((P.z>-.3&&P.z<21.6)||(P.z>-10.6&&P.z<=-.3&&P.y>4.36));
  bool gateArea=abs(P.x)<6.86 && P.z>66.6 && P.z<81.5;
  bool hero=shrineFront||gateArea;
+ float orchard=1.-smoothstep(.80,1.,max(abs(P.x+55.)/15.4,abs(P.z-33.)/13.2));
+ if(M==15&&orchard>.0&&N.y>.75){
+   // Two different footprints prevent the same underlying blades repeating at every patch.
+   vec2 patchUV=P.xz*.89;
+   vec3 turfA=texture(finishColor,vec3(patchUV,9.)).rgb;
+   vec3 turfB=texture(finishColor,vec3(mat2(.62,.78,-.78,.62)*patchUV*.64,9.)).rgb;
+   float clumps=smoothstep(.32,.72,fbm(P.xz*.74+.071*P.y));
+   vec3 turf=mix(turfA,turfB,clumps)*vec3(.66,.84,.77);
+   float roots=fbm(world*2.3);
+   float cover=orchard*smoothstep(.19,.695,roots*.61+clumps*.39);
+   albedo=toSRGB(mix(fromSRGB(albedo),turf,.86*cover));
+   n=bump(n,P,turf.g*.0028,.42*cover);
+   roughness=mix(roughness,.82,cover);
+ }
+ if(M==14&&orchard>0.){
+   vec2 track=vec2(P.x+55.-1.7*sin((P.z-33.)*.28),P.z);
+   float verge=smoothstep(.64,1.06,abs(track.x)+.165*(fbm(P.xz*11.)-.5));
+   vec3 trail=albedo;
+   pbrSample(3,P.xz*vec2(.66,-.66),.43*verge,.63,albedo,n,materialAO,roughness);
+   albedo=mix(trail,albedo*vec3(.85,.85,.81),orchard*verge);
+ }
  if(M==25){
    vec2 bark=vec2(U.x,-U.y*1.31);
    float localAge=fbm(P.xz*.56+P.y*.37);
-   vec3 aged=vec3(.64,.68,.69)*(.69+.59*localAge);
+   vec3 aged=vec3(.86,.90,.95)*(.82+.4*localAge);
    finish(4,bark,aged,.94,.71,albedo,n,materialAO,roughness);
    float lichen=smoothstep(.58,.78,fbm(P.xz*4.1+P.y*2.72)+.072*n.y);
    albedo=mix(albedo,albedo*vec3(.81,1.26,.87),lichen);
@@ -397,15 +422,25 @@ void main(){
    if(M==1||M==12){
     bool vermilion=C.r>C.g*1.96&&C.r>.51;
     vec2 chart=M==12?U:U.yx;
+    if(gateArea&&M==1&&P.y>7.87){
+     // Share one grain direction over the full curved beam, including the end caps.
+     float t=P.x/5.964;
+     chart=vec2(P.y-1.42*(.502*t*t+.041*pow(abs(t),6.)),P.x);
+    }
     float filmAge=fbm(world*.79+vec2(.33,-.51)*P.y);
     if(vermilion){
      float wear=smoothstep(.56,.75,filmAge+.087*vnoise(chart*vec2(56.,4.)));
      vec3 colorant=mix(vec3(1.,1.04,.96),vec3(.61,.74,.79),wear);
      finish(1,chart*vec2(.93,-.706),colorant,.73,.67,albedo,n,materialAO,roughness);
-     roughness+=.12*wear;
+     roughness+=.062+.12*wear;
     }else{
      vec3 stain=fromSRGB(C)*vec3(1.16,1.94,3.4);
      finish(0,chart*vec2(1.72,-.89),stain,.51,.46,albedo,n,materialAO,roughness);
+     if(gateArea&&M==1&&P.y>8.55&&C.r<.38){
+       vec3 oxide=worn(chart.yx*vec2(.9,2.7),vec2(1,1));
+       albedo=mix(albedo*vec3(.54,.61,.69),oxide*vec3(.51,.58,.56),.35);
+       roughness=.49+.14*oxide.g;
+     }
     }
    }else if(M==2){
     bool horizontal=abs(N.y)>.83;
@@ -413,9 +448,18 @@ void main(){
     bool path=horizontal && P.y<.81;
     vec3 tint=vec3(.82,.80,.74)*(.62+.45*fbm(world*1.24));
     finish(3,cut*vec2(1.23,-1.23),tint,path?.14:.61,path?.33:.62,albedo,n,materialAO,roughness);
-    if(!path){
-      float moss=smoothstep(.55,.805,fbm(world*2.4)+.111*max(0.,N.y));
-      albedo*=mix(vec3(1.),vec3(.65,.79,.44),moss*.66);
+    if(path){
+      // The lower octagons sit in the moisture retained along the paving joints.
+      float dz=gateArea?min(abs(P.z-76.),abs(P.z-67.)):min(abs(P.z-7.),min(abs(P.z-14.),abs(P.z-20.)));
+      vec2 localStone=abs(vec2(abs(P.x)-3.9,dz));
+      float edgeDist=max(max(localStone.x,localStone.y),.707107*(localStone.x+localStone.y))-.461;
+      float rootContact=1.-smoothstep(-.025,.245,edgeDist);
+      materialAO*=1.-.52*rootContact;
+      float weathering=(1.-smoothstep(.02,.66,edgeDist))*smoothstep(.22,.76,fbm(world*5.41));
+      albedo*=mix(vec3(1.),vec3(.69,.73,.59),weathering);
+    }else{
+      float moss=smoothstep(.56,.83,.72*fbm(world*2.4)+.28*fbm(world*15.6)+.117*max(0.,N.y));
+      albedo*=mix(vec3(1.),vec3(.55,.72,.36),moss*.76);
     }
    }else if(M==3){
     vec2 field=abs(N.z)>abs(N.x)?P.xz:P.zx;
@@ -454,6 +498,21 @@ void main(){
  daylightDiffuse *= mix(vec3(1.),vec3(1.04,.82,.78),evening*.8);
  vec3 nocturnal = vec3(.029,.047,.097)*(.50+.50*upward);
  vec3 indirect = mix(nocturnal,daylightDiffuse,day)*skyAccess*ao;
+ // The canopy scatters light into the shade under the branches, strongest on upward facets.
+ if(M==25||M==27||orchard>0.){
+   float groundBounce=orchard*(1.-smoothstep(2.1,5.8,P.y));
+   vec3 transmission=vec3(.114,.119,.104)*(.52+.48*upward)*groundBounce;
+   if(M==25)transmission+=vec3(.115,.106,.099)*(.68+.32*upward);
+   if(M==27)transmission+=vec3(.061,.082,.057);
+   indirect+=transmission*day*mix(.44,1.,ao)*(.98-.78*sunlit*front);
+ }
+ if(hero){
+   // Soft, warm indirect light from flagstones below the eaves.
+   float reflected=day*(.38+.62*(1.-upward))*(1.-front*sunlit);
+   float facade=shrineFront?smoothstep(-.25,1.1,P.z)*(1.-smoothstep(1.9,5.7,P.z)):0.;
+   indirect+=vec3(.092,.067,.047)*facade*reflected*ao;
+   if(M==3)indirect+=vec3(.023,.034,.058)*(1.-day)*(.52+.48*upward);
+ }
  float lampScatter = clamp(gi.a,0.,1.5);
  vec3 lampColor = vec3(1.,.424,.134);
  indirect += lampColor*lampScatter*(.054+.54*(1.-day))*ao;
@@ -533,7 +592,7 @@ void main(){
   color = rho*fiber*flicker*(.63+.37*nv)*mix(3.45,.63,day)+lampColor*.034;
   if(hero){
    float rib=1.-smoothstep(.032,.146,abs(fract(P.y*21.)-.5));
-   color*=mix(.34+.94*nv,1.,.18)*(1.-rib*.31);
+   color*=mix(.29+.9*nv,1.,.12)*(1.-rib*.19);
    color+=rho*(indirect+.29*front*sunlit*day);
   }
  }
@@ -714,8 +773,14 @@ void main(){
   vec3 b=textureLod(colorMap,st-pixel*vec2(.68,0.),0.).rgb;
   vec3 c=textureLod(colorMap,st+pixel*vec2(0.,.68),0.).rgb;
   vec3 e=textureLod(colorMap,st-pixel*vec2(0.,.68),0.).rgb;
-  float edge=max(length(a-b),length(c-e));
-  col=mix(col,(a+b+c+e)*.25,.36*smoothstep(.08,.42,edge));
+  // Choose the lower contrast direction to preserve thin dark joinery.
+  float dx=length(a-b),dy=length(c-e),edge=max(dx,dy);
+  vec3 avg=(a+b+c+e)*.25;
+  float w=(dx+.031)/(dx+dy+.062);
+  vec3 alongEdge=mix(a+b,c+e,w)*.5;
+  float isolated=smoothstep(.085,.41,length(col-avg));
+  float blend=max(.37*smoothstep(.08,.42,edge),isolated*.49);
+  col=mix(col,mix(alongEdge,avg,.21+.55*isolated),blend);
  }
  float blur=clamp(abs(1.-focus/d)*aperture,0.,9.);
  if(blur>.32){
