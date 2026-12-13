@@ -76,7 +76,13 @@ function renderer(canvas,gl,pictures=[],T){
    const cv=document.createElement('canvas');cv.width=dim;cv.height=rows
    let ctx
    images.forEach((src,i)=>{
-    if(src.width!==dim||src.height!==rows){
+    if(src.quadrant!==undefined){
+     ctx||=cv.getContext('2d')
+     const {bitmap,quadrant:q}=src,w=bitmap.width/2,h=bitmap.height/2
+     ctx.clearRect(0,0,dim,rows)
+     ctx.drawImage(bitmap,(q&1)*w,(q>>1)*h,w,h,0,0,dim,rows)
+     src=cv
+    }else if(src.width!==dim||src.height!==rows){
      ctx||=cv.getContext('2d')
      ctx.clearRect(0,0,dim,rows);ctx.drawImage(src,0,0,dim,rows);src=cv
     }
@@ -91,7 +97,8 @@ function renderer(canvas,gl,pictures=[],T){
  }
  const scans=pictures.slice(6,24),tiles=pictures.slice(24,36),n=pictures[24].width
  arrayMap(11,scans.filter((_,i)=>i%3!==0).concat(pictures[46]),false,mapSize)
- arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49)),true,mapSize)
+ const portraits=[0,1,2,3].map(quadrant=>({bitmap:pictures[49],quadrant}))
+ arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49),pictures[50],portraits),true,mapSize)
  arrayMap(14,tiles.filter((_,i)=>i%2===0).concat(pictures.slice(41,45)),true,n)
  arrayMap(15,tiles.filter((_,i)=>i%2!==0),false,n)
  arrayMap(3,pictures.slice(36,41),true,n,n/2,false)

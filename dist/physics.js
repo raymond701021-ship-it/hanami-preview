@@ -70,7 +70,11 @@ function nearest(){
  }
  if(typeof festival!=='undefined'&&festival.visible){
    const person=hanamiChat.nearest()
-   if(person&&(!out||hyp(person.x-p.x,person.z-p.z)<best+.24))return person
+   if(person){
+     const dx=person.x-p.x,dz=person.z-p.z,d=hyp(dx,dz)
+     const facing=-(dx*sin(p.yaw)+dz*cos(p.yaw))/Math.max(.01,d)
+     if(!out||d<best+.24||(facing>.975&&(!out.label.includes('紙門')||hanamiCrowd.people.some(q=>q.awaiting&&q.id===person.id))))return person
+   }
  }
  return out
 }

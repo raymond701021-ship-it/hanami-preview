@@ -107,11 +107,16 @@ const hanamiChat = (() => {
     const opening=['我再想想。','說到這裡，我還記得一件事。','換個角度想想。','我最記得的，是這一點。','嗯，說來也巧。','你還惦記著呀。','容我多說兩句。']
     return opening[(visit-1)%opening.length]+base
   }
+  // Keep both parts on the same story even if the player previously skipped a follow-up.
   function answer(i, detail) {
     const [,first,follow,reply] = story.topics[i]
     record.asked |= 1 << i
     if (detail) record.followed |= 1 << i
-    const message=memoryLine((detail?'detail':'answer')+i,detail?reply:first)
+    const rounds=record.rounds ||= {}
+    if(!detail)rounds[i]=(rounds[i]||record.lines?.['answer'+i]||0)+1
+    const turn=(rounds[i]||1)-1
+    const route=turn%2?hanamiReturns[id][i]:[first,reply]
+    const message=memoryLine('route'+i+'-'+(turn%2)+(detail?'b':'a'),route[detail?1:0])
     record.previous=i
     remember()
     begin(detail?'detail':'answer',message)
@@ -153,7 +158,10 @@ const hanamiChat = (() => {
     else{
       const intro=welcome[(seen+offset)%welcome.length]
       const trails=[...scenes[when],story.again]
-      if(record.previous!=null&&story.topics[record.previous])trails.push(story.topics[record.previous][3])
+      if(record.previous!=null&&story.topics[record.previous]){
+        const asked=story.topics[record.previous][0].replace(/？$/,'')
+        trails.push('剛才你問「'+asked+'」，我還在想呢。')
+      }
       greeting=intro+trails[(seen+offset)%trails.length]
     }
     if(greeting===record.greeting)greeting=welcome[seen%welcome.length]+story.again
@@ -181,12 +189,12 @@ const hanamiChat = (() => {
 
   // Check a line between the two faces. Low counters permit conversation,
   // closed shoji, partition walls and pillars do not.
-  function visible(person, dx, dz, distance) {
-    const eye = player.y + (sitting ? 1.12 : 1.54)
+  function visible(person, dx, dz, distance,from=player) {
+    const eye = from.y + (sitting ? 1.12 : 1.54)
     const target = person.y + (person.role === 'kid' ? 1.04 : 1.48)
     const count = Math.ceil(distance / .045)
     for (let i = 1; i < count; i++) {
-      const f = i / count, x = player.x + dx*f, z = player.z + dz*f
+      const f = i / count, x = from.x + dx*f, z = from.z + dz*f
       const y = eye + (target-eye)*f
       const cell = grid.get(gridKey(x,z))
       if (!cell) continue
@@ -196,6 +204,23 @@ const hanamiChat = (() => {
       }
     }
     return true
+  }
+  // Find a real pedestrian viewpoint with a clear eye-line. Check both
+  // sides of a party and avoid placing a visitor inside a wall or a drum.
+  function approach(p) {
+    const fixed=p.role==='vendor'||p.id==='m2'
+    const initial=fixed?1.99:p.role==='kid'?1.28:1.69
+    const start=p.role==='vendor'?(p.x<0?Math.PI/2:-Math.PI/2):p.id==='m2'?0:p.yaw
+    for (const rot of [0,.41,-.41,.84,-.84,1.32,-1.32,1.86,-1.86,2.48,-2.48,Math.PI]){
+      for (const d of [initial,1.23,.98,2.08,.8]){
+        const x=p.x+d*Math.sin(start+rot),z=p.z+d*Math.cos(start+rot)
+        const y=walk(x,z)
+        if (Math.abs(y-p.y)>.58||blocked(x,z,y,.32)||Math.hypot(x-1.14,z-113.874)<.69)continue
+        if (hanamiCrowd.people.some(o=>o!==p&&Math.hypot(x-o.x,z-o.z)<d*.9))continue
+        if (visible(p,p.x-x,p.z-z,d,{x,y,z}))return [x,z]
+      }
+    }
+    return [p.x+initial*Math.sin(start),p.z+initial*Math.cos(start)]
   }
   function nearest() {
     if (id !== null || auto || photo || !atlas.hidden) return null
@@ -207,7 +232,7 @@ const hanamiChat = (() => {
       if (!(distance <= 2.5)) continue
       const facing = (fx*dx + fz*dz) / Math.max(distance,.001)
       if (distance > .87 && facing < .5) continue
-      const score = distance + (1-facing)*.9
+      const score = distance + (1-facing)*2.6 - (p.awaiting&&facing>.985?.47:0)
       if (score < best && visible(p,dx,dz,distance)) {
         best = score
         person = p
@@ -215,7 +240,7 @@ const hanamiChat = (() => {
     }
     if (!person) return null
     return {x:person.x, y:person.y+1, z:person.z,
-      label:'與' + hanamiStories[person.id].name + '交談', fn:() => open(person)}
+      id:person.id, label:'與' + hanamiStories[person.id].name + '交談', fn:() => open(person)}
   }
 
   // Capture before the world's keyboard listener, including while leaving
@@ -274,5 +299,5 @@ const hanamiChat = (() => {
       }
     }, {capture:true, passive:false})
   }
-  return {get id(){return id}, nearest, close}
+  return {get id(){return id}, get line(){return line.textContent}, nearest, close, approach}
 })();

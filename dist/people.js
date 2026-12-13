@@ -7,18 +7,23 @@ const festival=(()=>{
  const roles=new Map()
  function proportions(p){
    const child=p.role==='kid',female=p.female
+   const id=p.id.startsWith('u')?Number(p.id.slice(1)):0
    const scale=child?[.71,.745,.775][p.variant%3]:female?[.985,.967,.997,.981,.953,.97][p.variant%6]:[1.033,1.055,1.02,1.062,1.048,1.06][p.variant%6]
-   return {scale,head:child?1.24:1,width:child?1.09:female?1:1.13}
+   return {scale:scale*(id?1+.024*sin(id*2.47):1),head:child?1.24:1+.023*sin(id*1.82),width:(child?1.09:female?1:1.13)*(id?1+.074*cos(id*3.42):1)}
  }
  function tailor(p,lod){
    const {head,width}=proportions(p),kid=p.role==='kid',woman=p.female,miko=p.role==='miko',vendor=p.role==='vendor',j=p.variant%6
    const fine=lod===2,mid=lod>0,K=[7,12,20][lod],R=[5,8,12][lod]
-   const cloth=miko?0:woman?(j===3||j===5?3:2):kid?0:3
+   const cloth=miko?0:woman?[6,5,2,5,6,3][j]:kid?0:(j===1||j===4||j===5?7:3)
    const hue=miko?0xfffdfb:woman?[0xfff4f0,0xe6f8ff,0xffccd7,0xf5f6ff,0xbfdde1,0xe6b4cb][j]:kid?[0xe4a642,0x5bbdb0,0xd75d41,0xf1bd53,0x879cb1,0x76a8a7][j]:[0xbec9e0,0x9e9d92,0xbbd4c9,0xc7a5b4,0xefedf1,0x7f8ab0][j]
    const obi=miko?0xfeefee:[0xb33442,0xb17737,0x564572,0xdd9152,0xda7886,0xf1c57c][j]
    const face=kid?3:miko?0:woman?2:1
+   const serial=Number(p.id.slice(1)),site=p.id[0]==='u'
+   const portrait=(site||vendor||p.role==='performer'||p.id[0]==='t'||p.id==='g2'||p.id==='g3'||p.id==='m2')&&!kid
+   const portraitId=(woman?0:8)+(miko?1:p.role==='performer'?2:vendor?(j*3+3)%8:site?(Math.floor((serial-1)/2)*5+2)%8:(serial+1)%6)
+   const mature=portrait&&portraitId%8>=5
    const skintone=[0xfff8f5,0xfff9f9,0xfffcff,0xfff5ef,0xf1e4df,0xffeeeb][j]
-   const points=[],ids=[],weights=[],paint=[],tex=[]
+   const points=[],ids=[],weights=[],paint=[],tex=[],lips=[]
    // Bones: pelvis, trunk, neck, hair, arms, thighs, shins, feet, forearms.
    function patch(bone,n,m,tile,color,surface,wrap=true){
      const start=points.length/6,P=[]
@@ -31,11 +36,18 @@ const festival=(()=>{
        if(dot(norm,norm)<.1)norm=[0,1,0]
        points.push(h[0],h[1],h[2],...norm)
        const u=h[3]??x/n,v=h[4]??(1-y/m)
-       const pick=tile<0?face:tile
-       const s=tile===-1?u:tile===-2?.3+.044*u:tile===-3?.325+.1*u:.016+.968*u
-       const t=tile===-1?v:tile===-2?.565+.051*v:tile===-3?.085+.068*v:.016+.968*v
-       tex.push(((pick&1)+s)*.5,((pick>>1)+t)*.5)
-       const mat=tile===-1?30:tile===-2?32:tile===-3?33:31
+       const pick=tile===-3?0:tile<0?face:tile%4
+       const s=tile===-1?u:tile===-2?.3+.044*u:.016+.968*u
+       const t=tile===-1?v:tile===-2?.565+.051*v:.016+.968*v
+       if(portrait&&tile===-1)tex.push(((portraitId&1)+s)*.5,(((portraitId>>2)&1)+t)*.5)
+       else tex.push(((pick&1)+s)*.5,((pick>>1)+t)*.5)
+       const mat=tile===-1?(portrait?36+((portraitId>>1)&1)+((portraitId>>2)&2):30):tile===-2?32:tile===-3?33:tile>=4?35:31
+       if(tile===-1&&fine&&h[2]>.052){
+         const y=scalp+(h[1]-scalp)/head
+         const lip=bell(h[0]/.024,(y-1.468)/.009)
+         const jaw=(1-smooth(1.455,1.476,y))*(1-smooth(.034,.067,abs(h[0])))
+         if(lip+jaw>.002)lips.push(points.length-6,.0014*jaw+.0027*lip)
+       }
        const col=h[5]??color
        paint.push((mat<<24)|((col&255)<<16)|(col&65280)|(col>>16&255))
        weights.push(bone,h[6]??bone,h[7]??0)
@@ -76,6 +88,11 @@ const festival=(()=>{
          +.005*bell((ax-.012)/.005,(y-1.5)/.008)-.006*bell((ax-.031)/.017,(y-1.542)/.010)
          +.004*bell((ax-.037)/.021,(y-1.521)/.016)+.004*bell(x/.022,(y-1.475)/.006)
          +.004*bell((ax-.034)/.024,(y-1.56)/.008)+.003*bell(x/.022,(y-1.447)/.010)
+     if(portrait){
+       const eye=[.472,.468,.455,.456][portraitId>>2]
+       const U=.511+x*4.42*(.53+.47*smooth(-.14,.41,cos(a)))
+       return [x*head*(1+.043*sin(serial*3.946)),HP(y),(z+d*cos(a)+sculpt*front)*head,U,cos(a)<0?.59:clamp(eye-(y-1.542)*4.38,.05,.946)]
+     }
      const U=[.513,.52,.51,.521][face]+x*3.39*(.54+.46*smooth(-.16,.36,cos(a)))
      const V=[.89,.89,.91,.895][face]-(y-1.427)*[3.56,3.65,3.71,3.51][face]
      return [x*head,HP(y),(z+d*cos(a)+sculpt*front)*head,U,cos(a)<0?.59:clamp(V,.075,.855)]
@@ -84,13 +101,13 @@ const festival=(()=>{
    panel(1,-2,skintone,[[1.31,.068,.058],[1.381,.046,.044],[1.435,.041,.042,0,.004,2,.45],[1.478,.039,.04,0,.012,2,1]],R)
    // Fitted crown with a swept hairline and temples, then ribbons following
    // the contour of the scalp. Side and back views keep a real silhouette.
-   const hair=woman?0xcbc3c5:0xb5a795
-   patch(2,[10,19,34][lod],mid?9:4,-3,hair,(u,v)=>{
+   const hair=mature?0xfff6f1:woman?0xeaddd8:0xb9b0af
+   patch(2,[10,22,48][lod],mid?13:5,-3,hair,(u,v)=>{
      const a=(u-.5)*tau,s=cos(a),x=sin(a),rim=1.425+.185*smooth(-.37,.99,s)
-     const bottom=rim+(woman?.018:.008)*Math.max(0,s)-.009*cos(4*a+j)*smooth(.35,1,s)
+     const bottom=rim+(woman?.007:.001)*Math.max(0,s)-.005*cos(4*a+j)*smooth(.35,1,s)
      let angle=mix(Math.asin(clamp((bottom-1.551)/.132,-.97,.93)),1.56,v)
      const wave=(.0019*cos(a*12+v*5)+.0011*sin(23*a-v*4))*(mid?1:0)
-     return [head*(.09+wave)*(kid?1.09:1)*x*cos(angle),HP(1.551+(.132+wave)*sin(angle)),head*(-.011+(.107+wave)*s*cos(angle)),u,v]
+     return [head*(.09+wave)*(kid?1.09:1)*x*cos(angle),HP(1.551+(.132+wave)*sin(angle)),head*(-.011+(.111+wave)*s*cos(angle)),u+.043*sin(a*2)*sin(v*pi),v]
    })
    if(woman){
      if(miko){
@@ -98,15 +115,26 @@ const festival=(()=>{
        panel(2,0,white,[[1.352,.049,.05,0,-.132],[1.403,.048,.045,0,-.119],[1.432,.043,.042,0,-.107]],R)
        for(const s of [-1,1])oval(2,1,white,s*.047,1.431,-.136,.057,.023,.014,8,4,s*.32)
      }else{
-       oval(2,-3,hair,.009,1.598,-.109,.069,.063,.062)
+       const side=site?.032*sin(serial*1.8):.009
+       const lift=site?.075*cos(serial*1.72):0
+       oval(2,-3,hair,side,1.598+lift,-.109,.069,.063,.062)
+       if(site&&serial%3===1)panel(3,-3,hair,[[1.094,.032,.018,0,-.159],[1.236,.052,.032,.005,-.15],[1.433,.047,.037,0,-.112],[1.52,.06,.046,0,-.07]],R,.003)
        oval(2,-3,hair,0,1.5,-.089,.07,.054,.045)
      }
      for(const s of [-1,1]){
+       if(fine)for(let h=1;h<5;h++){
+         const offset=.0017*h
+         panel(2,-3,hair,[[1.435-.022*sin(7*h+j),.0006,.0006,s*(.08+offset),.029+.003*h],
+           [1.481,.0011,.0013,s*(.077+offset),.043+.003*cos(h)],
+           [1.549,.002,.003,s*(.074+offset),.046],
+           [1.59,.003,.004,s*(.069+offset),.044],
+           [1.625,.004,.006,s*(.036+offset),.057]],5)
+       }
        if(mid)panel(2,-3,hair,[[1.417,.002,.002,s*.078,.041],[1.48,.006,.007,s*.08,.039],[1.552,.011,.014,s*.076,.033],[1.607,.012,.018,s*.062,.039],[1.637,.019,.014,s*.04,.04]],6)
      }
      if(mid)for(let a=0;a<5;a++){
        let q=a*tau/5
-       oval(2,0,miko?white:0xffb7bc,.088+.006*sin(q),1.551+.0165*cos(q),-.034+.017*sin(q),.01,.013,.013,6,4)
+       oval(2,0,miko?white:obi,.088+.006*sin(q),1.551+.0165*cos(q),-.034+.017*sin(q),.01,.013,.013,6,4)
      }
      oval(2,0,gold,.098,1.55,-.034,.01,.011,.011,6)
    }
@@ -114,16 +142,27 @@ const festival=(()=>{
      for(let k=-2;k<=2;k++)
        oval(2,-3,hair,k*.026*head,HP(1.625-.007*abs(k))+.006*cos(k+j),.047*head,.026*head,.046*head,.025*head,7,5,-.49)
    }
-   const jacket=woman?cloth:kid?0:3
-   const border=miko?0xe8d9c6:woman?obi:kid?0xfdf2d8:0x373849
-   panel(1,jacket,hue,[[.79,.162*width,.112,0,-.004,0,1],[.89,.151*width,.114,0,-.003,0,.84],[.995,.138*width,.102,0,.002,0,.46],[1.084,.146*width,.111],[1.153,.165*width,.122,0,.007],[1.228,.177*width,.126,0,.004],[1.297,.187*width,.099],[1.342,.181*width,.078],[1.375,.113,.065],[1.391,.05,.053]],K,.004)
+   const jacket=cloth
+   const border=miko?0xa12732:woman?0xfff2dc:kid?0xfdf2d8:0x343349
+   panel(1,jacket,hue,[[.79,.162*width,.112,0,-.004,0,1],[.89,.151*width,.114,0,-.003,0,.84],[.995,.138*width,.102,0,.002,0,.46],[1.084,.146*width,.111],[1.153,.165*width,.122,0,.007],[1.228,.177*width,.126,0,.004],[1.297,.187*width,.099],[1.342,.181*width,.078],[1.37,.112,.057],[1.378,.048,.039]],K,.004)
    if(woman||!kid){
      for(const s of [-1,1]){
-       let raw=[[.069*s,1.393,.012],[.077*s,1.358,.077],[.064*s,1.318,.098],[.03*s,1.267,.131],[-.014*s,1.216,.144],[-.091*s,1.136,.114],[-.12*s,1.084,.076]]
-       if(s<0)raw=raw.map(([x,y,z])=>[x,y,z+.009])
-       band(1,0,border,raw,.052)
-       band(1,jacket,miko?0xffeddf:hue,raw.map(([x,y,z])=>[x+s*.009,y,z+.005]),.042)
+       // Raise one lapel over the other; continue the inner fold under the obi.
+       let raw=[[.041*s,1.396,-.041],[.064*s,1.394,-.004],[.076*s,1.372,.045],
+         [.072*s,1.342,.079],[.053*s,1.301,.104],[.026*s,1.262,.129],
+         [-.012*s,1.213,.143],[-.067*s,1.155,.133],[-.09*s,1.091,.102],[-.1*s,1.053,.089]]
+       raw=raw.map(([x,y,z],i)=>[x,y,z+(s<0?.008:0)*smooth(2,5,i)])
+       band(1,0,border,raw,.054)
+       band(1,jacket,miko?white:hue,raw.map(([x,y,z])=>[x+s*.008,y,z+.0045]),.052,.003)
+       if(fine)band(1,0,miko?0xf3e4d7:border,raw.map(([x,y,z])=>[x+s*.029,y,z+.008]),.002,.0005)
      }
+     // Neck and clavicle extend to the V; the collar edges overlap this inset.
+     patch(1,10,5,-2,skintone,(u,v,i)=>{
+       const [y,w,z]=[[1.271,.004,.118],[1.304,.038,.101],[1.339,.055,.082],
+         [1.363,.058,.071],[1.382,.054,.053],[1.397,.042,.035]][i]
+       const x=2*u-1
+       return [x*w,y,z-.009*x*x,u,1-v]
+     },false)
    }else panel(1,0,white,[[1.36,.087,.08],[1.384,.085,.08],[1.399,.069,.066]],K)
    // The wrap, obi knot, apron and skirt are independent layers. The hem follows
    // the two shins with progressively weaker influence towards the waist.
@@ -164,7 +203,7 @@ const festival=(()=>{
      const lower=woman?1.011:.966
      // Deep rectangular furisode drape with an arm slot. The upper arm swings
      // at the shoulder while a separately weighted cuff rotates at the elbow.
-     panel(arm,jacket,hue,[[lower-.039,.071,.078,ax,.033,hand,.72],[lower+.028,.088,.088,ax,.012,hand,.24],[1.16,.082,.086,ax,0],[1.265,.078,.088,sx,.003],[1.33,.057,.065,sx*.91,0],[1.361,.022,.044,sx*.76,0]],R,.004)
+     panel(arm,jacket,hue,[[lower-.039,.071,.078,ax,.033,hand,.72],[lower+.028,.088,.088,ax,.012,hand,.24],[1.16,.082,.086,ax,0],[1.265,.078,.088,sx,.003],[1.33,.057,.065,sx*.91,0],[1.358,.038,.041,sx*.74,0],[1.368,.015,.017,sx*.66,0]],R,.004)
      if(woman){
        patch(arm,mid?12:6,6,jacket,hue,(u,v)=>{
          const a=tau*(u-.5),z=.042+.003*cos(a)
@@ -188,7 +227,7 @@ const festival=(()=>{
      oval(foot,0,white,s*.09,.048,.048,.046,.03,.109,R)
      if(mid)oval(foot,0,miko?scarlet:ink,s*.09,.063,.075,.05,.021,.031,8)
    }
-   return {xyz:new Float32Array(points),idx:new Uint32Array(ids),bind:new Float32Array(weights),color:new Uint32Array(paint),uv:new Float32Array(tex),out:new Float32Array(points.length)}
+   return {lips,xyz:new Float32Array(points),idx:new Uint32Array(ids),bind:new Float32Array(weights),color:new Uint32Array(paint),uv:new Float32Array(tex),out:new Float32Array(points.length)}
  }
  // Column bases plus translation. Apply child transforms in bind coordinates.
  function joint(parent,x,y,z,ax=0,ay=0,az=0,dx=0,dy=0,dz=0){
@@ -244,7 +283,7 @@ const festival=(()=>{
    }
    return m
  }
- function stream(mesh,bones){
+ function stream(mesh,bones,speech){
    const {xyz,idx,bind,color,uv,out}=mesh
    for(let i=0,j=0;i<xyz.length;i+=6,j+=3){
      const a=bones[bind[j]],b=bones[bind[j+1]],w=bind[j+2]
@@ -252,6 +291,13 @@ const festival=(()=>{
        const l=a[k]+(b[k]-a[k])*w,m=a[k+3]+(b[k+3]-a[k+3])*w,n=a[k+6]+(b[k+6]-a[k+6])*w
        out[i+k]=l*xyz[i]+m*xyz[i+1]+n*xyz[i+2]+a[9+k]+(b[9+k]-a[9+k])*w
        out[i+3+k]=l*xyz[i+3]+m*xyz[i+4]+n*xyz[i+5]
+     }
+   }
+   if(speech>0){
+     const head=bones[2]
+     for(let j=0;j<mesh.lips.length;j+=2){
+       const q=mesh.lips[j],shift=mesh.lips[j+1]*speech
+       for(let k=0;k<3;k++)out[q+k]-=head[k+3]*shift
      }
    }
    const size=live.size+idx.length*9
@@ -359,7 +405,15 @@ const festival=(()=>{
      if(!meshes){meshes=[];roles.set(p.id,meshes)}
      const mesh=meshes[level]??=tailor(p,level)
      const bones=pose(p,t,night)
-     stream(mesh,bones)
+     if(hanamiChat.id===p.id){
+       if(p.line!==hanamiChat.line){
+         p.line=hanamiChat.line
+         p.voice=t
+       }
+       const dt=t-p.voice
+       const active=1-smooth(.108*p.line.length,.108*p.line.length+.32,dt)
+       stream(mesh,bones,active*clamp(.29+.35*sin(21*dt)+.4*cos(33*dt)+.28*sin(11*dt)))
+     }else{p.line=null;stream(mesh,bones,0)}
      instruments(p,bones,t,level,night)
      if(night&&(p.role!=='performer'||p.id===hanamiChat.id))carry(p,bones,t,level)
    }
@@ -386,9 +440,9 @@ const festival=(()=>{
    talking=Math.min(1,talking+dt*3.6)
    const blend=smooth(0,1,talking),height=mix(viewHeight,face+.023,blend)
    const distance=Math.max(.94,d)
-   const endFov=2*Math.atan((vertical?.61:.414)*scale/distance)*180/pi
-   const pitch=Math.atan2(face-height,distance)-.39*endFov*pi/180
-   const bias=vertical?0:.12*endFov*pi/180
+   const endFov=2*Math.atan((vertical?.575:.397)*scale/distance)*180/pi
+   const pitch=Math.atan2(face-height,distance)-(vertical?.245:.235)*endFov*pi/180
+   const bias=vertical?0:.072*endFov*pi/180
    const turn=yaw-bias-player.yaw
    const l=mix(d,distance,blend)
    return {p:[p.x+l*sin(yaw),height,p.z+l*cos(yaw)],yaw:player.yaw+Math.atan2(sin(turn),cos(turn))*blend,pitch:mix(player.pitch,pitch,blend),fov:mix(fov,endFov,blend)}

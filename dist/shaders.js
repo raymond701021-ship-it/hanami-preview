@@ -499,16 +499,21 @@ void main(){
     albedo*=.87+.31*copper.g;
    }
  }
- if(M>=30&&M<=33){
-   vec3 pigment=texture(scanColor,vec3(U,M==31?8.:7.)).rgb;
+ bool skinSurface=M==30||M==32||(M>=36&&M<=39);
+ if(M>=30&&M<=39){
+   vec3 pigment=texture(scanColor,vec3(U,(M==33||M==35)?9.:M==31?8.:M>=36?float(M-26):7.)).rgb;
    albedo=toSRGB(pigment)*C;
-   roughness=M==31?.83:M==33?.42:.61;
-   if(M==31){
+   roughness=(M==31||M==35)?.83:M==33?.625:.65;
+   if(M==31||M==35){
      float fiber=vnoise(U*1260.);
      albedo*=.97+.057*fiber;
      roughness+=.08*(fiber-.5);
    }
-   if(M==33)albedo*=.76+.21*vnoise(U*vec2(1600.,81.));
+   if(M==33){
+     float strand=vnoise(U*vec2(1800.,46.));
+     albedo*=.92+.19*strand;
+     roughness+=.065*(strand-.5);
+   }
  }
  // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
  const float invPi = .31830988618;
@@ -567,7 +572,7 @@ void main(){
  vec3 f0 = mix(vec3(leaf?.026:.039),rho,metal);
  vec3 kd = (1.-metal)*(1.-f0)*rho;
  vec3 color = kd*indirect;
- if(M==30||M==32){
+ if(skinSurface){
    // Broad skin scatter around the terminator, restrained under lanterns.
    color+=rho*vec3(1.,.63,.45)*(.075*day*skyAccess+.135*sunlit*day*(1.-abs(nl)));
  }
@@ -615,6 +620,9 @@ void main(){
    float flicker = .973+.027*cos(time*4.6+center.x*3.7+center.z);
    float localNL = dot(n,ldir);
    vec3 response = kd*(max(0.,localNL)+(leaf?.36*max(-localNL,0.):0.));
+   // Warm light scattered by the paper of a carried lantern and reflected off the sleeve.
+   if(skinSurface)
+     response += kd*vec3(.245,.29,.38)*(1.-smoothstep(.44,3.2,d2))*(1.-day)*(.84-.33*localNL);
    if(!leaf && localNL>0.){
     vec3 halfDir = normalize(V+ldir);
     float localNH = clamp(dot(n,halfDir),0.,1.);

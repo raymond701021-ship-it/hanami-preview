@@ -253,15 +253,18 @@ function arrive(){
    presentHour(params.get('time')==='night'?20.25:15)
    return
  }
- const guest=hanamiCrowd.people.find(p=>p.id===params.get('visit'))
- if(guest&&!params.has('shot')&&!location.hash){
+ const link=location.hash.match(/^#visit-([a-z][0-9]{1,2})$/)
+ const guest=hanamiCrowd.people.find(p=>p.id===(link?.[1]||params.get('visit')))
+ for(const p of hanamiCrowd.people)p.awaiting=false
+ if(guest&&(link||(!params.has('shot')&&!location.hash))){
    // Arrival links position the walker at ground level; the ordinary E / hand
    // control and line-of-sight checks are still required to begin chatting.
-   const a=guest.yaw,d=guest.role==='vendor'||guest.id==='m2'?1.98:1.69
-   setView(guest.x+sin(a)*d,guest.z+cos(a)*d,a,guest.role==='kid'?-.356:-.191,49)
+   const [x,z]=hanamiChat.approach(guest)
+   setView(x,z,guest.yaw,guest.role==='kid'?-.356:-.191,49)
    player.yaw=Math.atan2(player.x-guest.x,player.z-guest.z)
    presentHour(params.get('time')==='night'?20.25:8.25)
    guest.awaiting=true
+   nextUI=0
    return
  }
  const shot=reviewNumber();
@@ -284,7 +287,7 @@ window.addEventListener('hashchange',arrive);
 function selectArtwork(all,handheld){
  const core=all.slice(0,24)
  if(all.length===24)return core
- if(all.length!==70)throw Error('材質清單不一致')
+ if(all.length!==72)throw Error('材質清單不一致')
  const start=handheld?24:45
  const extra=all.slice(start,start+21)
  // 12 material layers, three skies two landscape strips, blossom, grass, petals and orchard turf.
@@ -307,7 +310,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=57c9a73bf9');
+ const T=await import('./vendor/three.module.js?v=b3989d74ec');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
