@@ -196,6 +196,35 @@ float shadow(vec3 n){
  }
  return mix(closeLight,distantLight,blend);
 }
+uniform mat4 sole0,sole1,sole2,sole3,sole4,sole5;
+float sandal(vec4 foot,vec2 f){
+ vec3 v=(P-foot.xyz)*foot.w;
+ vec2 q=vec2(dot(v.xz,vec2(f.y,-f.x)),dot(v.xz,f))*vec2(12.7,6.45);
+ float h=max(abs(v.y)-.025,0.);
+ return exp2(-dot(q,q)-26.*h);
+}
+float footShade(mat4 actor){
+ if(actor[2].z<.001)return 1.;
+ vec3 mid=(actor[0].xyz+actor[1].xyz)*.5;
+ vec3 off=(P-mid)*actor[0].w;
+ float r2=dot(off.xz,off.xz);
+ if(r2>1.8||abs(off.y)>.33)return 1.;
+ vec2 f=actor[2].xy;
+ float core=max(sandal(actor[0],f),sandal(actor[1],f));
+ float ambient=.32*exp2(-9.*r2-8.*abs(off.y));
+ float shinShade=0.;
+ if(actor[3].w>.5){
+   // Project a tapered soft shadow behind the shins, away from a hand-held lamp.
+   vec2 toLamp=(actor[3].xz-mid.xz)*actor[0].w;
+   vec2 travel=off.xz-toLamp;
+   float t=clamp(-dot(toLamp,travel)/max(.001,dot(travel,travel)),0.,1.);
+   float gap=length(toLamp+travel*t);
+   float cone=.12+.155*t;
+   shinShade=.54*(1.-smoothstep(.02,cone,gap))*smoothstep(.12,.49,t)*
+         (1.-smoothstep(.12,1.48,r2))*(1.-smoothstep(.08,.31,abs(off.y)));
+ }
+ return 1.-actor[2].z*min(.89,.63*core+ambient+shinShade);
+}
 void main(){
  if(clipY>0.&&P.y<.085)discard;
  if(lodBand.z!=0.){
@@ -558,6 +587,14 @@ void main(){
    indirect+=vec3(.138,.111,.086)*facade*reflected*ao;
    if(M==3)indirect+=vec3(.023,.034,.058)*(1.-day)*(.52+.48*upward);
  }
+ if(M>=30&&M<=39){
+   // At shaded actors, gather wide-angle bounce from translucent screens
+   // and pale cloth. Retain the directional component of the probes.
+   float shelter=1.-smoothstep(.24,.88,dot(skyAccess,vec3(.26,.61,.13)));
+   float wrap=.63+.37*dot(n,normalize(vec3(.08,.61,.82)));
+   indirect+=vec3(.295,.267,.234)*day*shelter*wrap*(1.-.7*front*sunlit);
+   if(skinSurface)indirect+=day*shelter*vec3(.058,.045,.036);
+ }
  float lampScatter = clamp(gi.a,0.,1.5);
  vec3 lampColor = vec3(1.,.424,.134);
  indirect += lampColor*lampScatter*(.054+.54*(1.-day))*ao;
@@ -679,6 +716,11 @@ void main(){
    float trees=fbm(vec2(P.x+P.z*.6,P.y*.42)*.45);
    color=fromSRGB(albedo)*(.055+.84*day)*(.79+trees*.34);
    color=mix(color,fromSRGB(horizon),.25*(1.-smoothstep(1.,26.,P.y)));
+ }
+ if(M<30&&M!=9&&M!=18&&!leaf&&n.y>.36&&d<22.){
+   float occlusion=footShade(sole0)*footShade(sole1)*footShade(sole2)*footShade(sole3);
+   if(quality>=1.)occlusion*=footShade(sole4)*footShade(sole5);
+   color*=mix(1.,occlusion,smoothstep(.36,.82,n.y));
  }
  float density=exp(-.034*max(0.,(eye.y+P.y)*.5))*(.00178+.0033*evening);
  float extinction=1.-exp(-d*density-max(0.,d-59.)*.00293);

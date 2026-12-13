@@ -348,6 +348,12 @@ function renderer(canvas,gl,pictures=[],T){
     }
   }else historyCount=0;
   let base={bufferScale:film.bufferScale,skyline:3,scanColor:13,finishColor:14,finishDetail:15,lodBand:[0,0,0],temporalWeight:historyCount/(historyCount+1),...skyState,time:t,wind:[cos(angle)*intensity,sin(angle)*intensity],quality,power,exposure,focus,aperture,pixel:[1/canvas.width,1/canvas.height],shadeMap:0,mirrorTex:1,colorMap:2,depthMap:3,clipY:0};
+  // Pack the six closest pairs of sandals and their lantern positions.
+  const contacts=festival.visible?hanamiCrowd.people.filter(q=>q.contact).sort((a,b)=>a.contact[11]-b.contact[11]):[]
+  for(let k=0;k<6;k++){
+   const q=contacts[k]
+   base['sole'+k]=q?[...q.contact,...(q.lantern||[0,0,0]),q.lantern?1:0]:new Float32Array(16)
+  }
   let closest=lights.slice(0,baseLights).concat(lights.slice(baseLights).filter(l=>l.portable)).map(l=>[l.x,l.y,l.z]).sort((a,b)=>dot(sub(a,p),sub(a,p))-dot(sub(b,p),sub(b,p)));
   Object.assign(base,{lampA:closest[0],lampB:closest[1],lampC:closest[2],lampD:closest[3],surfaceAtlas:4,flowers:5,leafTex:6,pineTex:7,grassTex:8,wearAtlas:9,lightField:10,scanMap:11,fieldLight:12});
   for(let j=0;j<4;j++)bind(j,null);
