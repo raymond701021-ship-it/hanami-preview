@@ -355,6 +355,25 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
   color:var(--chat-paper);
   text-shadow:0 1px 5px #050f0c8c;
 }
+#peopleChat .chatPortraitFrame {
+  position:absolute;
+  left:-clamp(40px,3vw,80px);
+  bottom:-8px;
+  width:clamp(150px,17vw,250px);
+  aspect-ratio:3/4;
+  pointer-events:none;
+  filter:drop-shadow(0 10px 26px #0009);
+  z-index:0;
+}
+#peopleChat #chatPortrait {
+  width:100%;
+  height:100%;
+  background-repeat:no-repeat;
+  background-size:400% 400%;
+  border-radius:48% 48% 8% 8%;
+  opacity:.96;
+  mix-blend-mode:normal;
+}
 #peopleChat .chatSheet::before {
   content:"";
   position:absolute;
@@ -368,6 +387,8 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
   display:grid;
   gap:12px;
   padding:0 0 5px;
+  position:relative;
+  z-index:1;
 }
 #peopleChat .chatSignature {
   display:flex;
@@ -516,6 +537,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
     --chat-foot:calc(env(safe-area-inset-bottom,0px) + 14px);
   }
   #peopleChat .chatSheet { grid-template-columns:minmax(0,1fr);gap:12px;width:min(580px,100%) }
+  #peopleChat .chatPortraitFrame { width:clamp(108px,32vw,170px); left:-10px; bottom:3px; opacity:.88 }
   #peopleChat .chatSheet::before { top:-11vh;background:linear-gradient(0deg,#071817ff,#0f211ff7 56%,#11231fda 73%,#11231f8c 82%,transparent) }
   #peopleChat .chatSpeech { gap:7px;padding:0 }
   #peopleChat .chatSignature { gap:9px;padding:0 }
@@ -596,7 +618,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
   @keyframes chatIn { from { opacity:0 } to { opacity:1 } }
 }
 </style>
-<meta name="hanami-revision" content="82d23b167be3288697da2cfdde69bf2680d95a06"></head><body>
+<meta name="hanami-revision" content="769c289bf6b6480a6a43aa9e09e8067f4f7a987f"></head><body>
 <canvas id="scene" tabindex="0" aria-label="花見神社 3D 園區，拖曳轉向，使用 WASD 或左搖桿漫步"></canvas>
 <div id="hud">
 <header>
@@ -626,8 +648,11 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
 <div class="panelHead"><h2 id="modeTitle">光影與設定</h2><button data-icon="close" id="closeOptions" aria-label="收起設定"></button></div>
 <section id="lens" hidden>
 <label>焦距 <output></output><input id="lensMM" type="range" min="14" max="100" step="1" value="32"></label>
+<div class="switches" id="lensPresets"><button data-mm="28">28mm</button><button data-mm="50">50mm</button><button data-mm="85">85mm</button></div>
 <label>對焦距離 <output></output><input id="focus" type="range" min="1" max="80" value="12"></label>
 <label>景深模糊 <output></output><input id="blur" type="range" min="0" max="8" step=".1" value="0"></label>
+<label class="check"><input type="checkbox" id="handheld">手持微晃</label>
+<span class="small">電影調色</span><div class="switches" id="grades"><button data-grade="晨霧底片">晨霧底片</button><button data-grade="春日柔光">春日柔光</button><button data-grade="黃昏暖調">黃昏暖調</button><button data-grade="夜雨冷調">夜雨冷調</button></div>
 </section>
 <div class="switches" id="hours"><button value="6.6">清晨</button><button value="10.5">白天</button><button value="17.7">黃昏</button><button value="21">夜晚</button></div>
 <label>時刻 <output></output><input id="hour" type="range" min="0" max="23.99" step=".01" value="8.25"></label>
@@ -654,7 +679,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
 
 
 
-<link rel="preload" as="script" href="textures.js?v=82d23b167b"><link rel="preload" as="script" href="irradiance.js?v=82d23b167b"><link rel="preload" as="script" href="geometry.js?v=82d23b167b"><link rel="preload" as="script" href="scanbase.js?v=82d23b167b"><link rel="preload" as="script" href="scans.js?v=82d23b167b"><link rel="preload" as="script" href="land.js?v=82d23b167b"><link rel="preload" as="script" href="temples.js?v=82d23b167b"><link rel="preload" as="script" href="garden.js?v=82d23b167b"><link rel="preload" as="script" href="botany.js?v=82d23b167b"><link rel="preload" as="script" href="nature.js?v=82d23b167b"><link rel="preload" as="script" href="sound.js?v=82d23b167b"><link rel="preload" as="script" href="physics.js?v=82d23b167b"><link rel="preload" as="script" href="shaders.js?v=82d23b167b"><link rel="preload" as="script" href="film.js?v=82d23b167b"><link rel="preload" as="script" href="renderer.js?v=82d23b167b"><link rel="preload" as="script" href="sakura.js?v=82d23b167b"><link rel="preload" as="script" href="patina.js?v=82d23b167b"><link rel="preload" as="script" href="craft.js?v=82d23b167b"><link rel="preload" as="script" href="wild.js?v=82d23b167b"><link rel="preload" as="script" href="game.js?v=82d23b167b"><link rel="preload" as="script" href="touch.js?v=82d23b167b"><link rel="preload" as="script" href="people-routes.js?v=82d23b167b"><link rel="preload" as="script" href="people-stories.js?v=82d23b167b"><link rel="preload" as="script" href="people-chat.js?v=82d23b167b"><link rel="preload" as="script" href="people.js?v=82d23b167b"><script>(async function loadSceneScripts(urls){
+<link rel="preload" as="script" href="textures.js?v=769c289bf6"><link rel="preload" as="script" href="irradiance.js?v=769c289bf6"><link rel="preload" as="script" href="geometry.js?v=769c289bf6"><link rel="preload" as="script" href="scanbase.js?v=769c289bf6"><link rel="preload" as="script" href="scans.js?v=769c289bf6"><link rel="preload" as="script" href="land.js?v=769c289bf6"><link rel="preload" as="script" href="temples.js?v=769c289bf6"><link rel="preload" as="script" href="garden.js?v=769c289bf6"><link rel="preload" as="script" href="botany.js?v=769c289bf6"><link rel="preload" as="script" href="nature.js?v=769c289bf6"><link rel="preload" as="script" href="sound.js?v=769c289bf6"><link rel="preload" as="script" href="physics.js?v=769c289bf6"><link rel="preload" as="script" href="shaders.js?v=769c289bf6"><link rel="preload" as="script" href="film.js?v=769c289bf6"><link rel="preload" as="script" href="renderer.js?v=769c289bf6"><link rel="preload" as="script" href="sakura.js?v=769c289bf6"><link rel="preload" as="script" href="patina.js?v=769c289bf6"><link rel="preload" as="script" href="craft.js?v=769c289bf6"><link rel="preload" as="script" href="wild.js?v=769c289bf6"><link rel="preload" as="script" href="game.js?v=769c289bf6"><link rel="preload" as="script" href="touch.js?v=769c289bf6"><link rel="preload" as="script" href="people-routes.js?v=769c289bf6"><link rel="preload" as="script" href="people-stories.js?v=769c289bf6"><link rel="preload" as="script" href="people-chat.js?v=769c289bf6"><link rel="preload" as="script" href="people.js?v=769c289bf6"><script>(async function loadSceneScripts(urls){
   const status=document.getElementById('status')
   function load(url){
     return new Promise(resolve=>{
@@ -680,5 +705,5 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
     }
   }
   init()
-})(["textures.js?v=82d23b167b","irradiance.js?v=82d23b167b","geometry.js?v=82d23b167b","scanbase.js?v=82d23b167b","scans.js?v=82d23b167b","land.js?v=82d23b167b","temples.js?v=82d23b167b","garden.js?v=82d23b167b","botany.js?v=82d23b167b","nature.js?v=82d23b167b","sound.js?v=82d23b167b","physics.js?v=82d23b167b","shaders.js?v=82d23b167b","film.js?v=82d23b167b","renderer.js?v=82d23b167b","sakura.js?v=82d23b167b","patina.js?v=82d23b167b","craft.js?v=82d23b167b","wild.js?v=82d23b167b","game.js?v=82d23b167b","touch.js?v=82d23b167b","people-routes.js?v=82d23b167b","people-stories.js?v=82d23b167b","people-chat.js?v=82d23b167b","people.js?v=82d23b167b"])</script>
+})(["textures.js?v=769c289bf6","irradiance.js?v=769c289bf6","geometry.js?v=769c289bf6","scanbase.js?v=769c289bf6","scans.js?v=769c289bf6","land.js?v=769c289bf6","temples.js?v=769c289bf6","garden.js?v=769c289bf6","botany.js?v=769c289bf6","nature.js?v=769c289bf6","sound.js?v=769c289bf6","physics.js?v=769c289bf6","shaders.js?v=769c289bf6","film.js?v=769c289bf6","renderer.js?v=769c289bf6","sakura.js?v=769c289bf6","patina.js?v=769c289bf6","craft.js?v=769c289bf6","wild.js?v=769c289bf6","game.js?v=769c289bf6","touch.js?v=769c289bf6","people-routes.js?v=769c289bf6","people-stories.js?v=769c289bf6","people-chat.js?v=769c289bf6","people.js?v=769c289bf6"])</script>
 </body></html>

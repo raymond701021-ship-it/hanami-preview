@@ -69,7 +69,7 @@ function setMode(mode){
  auto=mode==='tour';photo=mode==='photo';keys.clear();joyX=joyY=0;
  if(auto)tourTime=0;
  if(photo)fly={x:was.p[0],y:was.p[1],z:was.p[2],yaw:was.yaw,pitch:was.pitch};
- else{fov=58;aperture=0;$('blur').value=0;$('lensMM').value=32;syncSliders()}
+ else{fov=58;aperture=0;$('blur').value=0;$('lensMM').value=28;window.hanamiFilm?.setLens(28);syncSliders()}
  $('camera').classList.toggle('active',photo);$('tour').classList.toggle('active',auto);
  $('photoBar').hidden=$('down').hidden=$('lens').hidden=!photo;
  $('interact').hidden=photo;$('touch').hidden=auto;
@@ -81,9 +81,20 @@ function hideUI(){modes.hidden=true;atlas.hidden=true;$('hud').hidden=!$('hud').
 function panel(){exitLock();atlas.hidden=true;modes.hidden=!modes.hidden}
 function interact(){if(!photo&&!auto){let a=nearest();if(a){a.fn();if(!a.label.includes('紙門'))chime(588)}else toast('走近人物、門扇或池畔即可互動')}}
 function presentHour(v){hour=+v;$('hour').value=v;syncSliders()}
-const sliderDefs={lensMM:[v=>fov=2*Math.atan(18/v)*180/pi,' mm'],focus:[v=>focus=v,' m'],blur:[v=>aperture=v,''],hour:[v=>hour=v,''],exposure:[v=>exposure=v,'×'],solar:[v=>power=v,'×']};
+const sliderDefs={lensMM:[v=>{window.hanamiFilm?.setLens(v);fov=2*Math.atan(18/v)*180/pi},' mm'],focus:[v=>focus=v,' m'],blur:[v=>aperture=v,''],hour:[v=>hour=v,''],exposure:[v=>exposure=v,'×'],solar:[v=>power=v,'×']};
 function syncSliders(){for(let k in sliderDefs){let a=$(k);a.previousElementSibling.textContent=k==='hour'?hourText(+a.value):a.value+sliderDefs[k][1]}}
 for(let k in sliderDefs)$(k).oninput=()=>{sliderDefs[k][0](+$(k).value);syncSliders()};
+document.querySelectorAll('#lensPresets button').forEach(b=>b.onclick=()=>{
+ $('lensMM').value=b.dataset.mm;
+ $('lensMM').oninput();
+ document.querySelectorAll('#lensPresets button').forEach(x=>x.classList.toggle('active',x===b))
+});
+document.querySelectorAll('#grades button').forEach(b=>b.onclick=()=>{
+ window.hanamiFilm?.setPreset(b.dataset.grade);
+ document.querySelectorAll('#grades button').forEach(x=>x.classList.toggle('active',x===b));
+ toast('已套用 '+b.dataset.grade);
+});
+$('handheld').onchange=e=>{if(window.hanamiFilm)window.hanamiFilm.state.handheld=e.target.checked};
 function pickQ(j){frameSamples=0;mobileScale=1;quality=j;[...$('qualities').children].forEach((b,i)=>b.classList.toggle('active',i===quality))}
 [...$('qualities').children].forEach((b,j)=>b.onclick=()=>pickQ(j));
 [...$('hours').children].forEach(b=>b.onclick=()=>presentHour(+b.value));
@@ -192,6 +203,8 @@ function tick(now){
  if(!atlas.hidden||document.hidden){requestAnimationFrame(tick);return}
  seconds+=dt;if(cycle)hour=(hour+dt/31)%24;
  let cam=lastCam=festival.advance(dt,seconds);
+ const handheldShift=window.hanamiFilm?.handheldOffset(seconds)||[0,0];
+ cam.yaw+=handheldShift[0];cam.pitch+=handheldShift[1];
  if(!photo&&!hanamiChat.id&&innerHeight>innerWidth){
    let ratio=innerWidth/innerHeight;
    cam.fov=Math.min(89,Math.max(cam.fov,2*Math.atan(.42/ratio)*180/pi));
@@ -287,7 +300,7 @@ window.addEventListener('hashchange',arrive);
 function selectArtwork(all,handheld){
  const core=all.slice(0,24)
  if(all.length===24)return core
- if(all.length!==78)throw Error('材質清單不一致')
+ if(all.length!==83)throw Error('材質清單不一致')
  const start=handheld?24:45
  const extra=all.slice(start,start+21)
  // 12 material layers, three skies two landscape strips, blossom, grass, petals and orchard turf.
@@ -310,7 +323,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=82d23b167b');
+ const T=await import('./vendor/three.module.js?v=769c289bf6');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
@@ -318,7 +331,7 @@ async function init(){
  const step=msg=>new Promise(r=>{$('status').textContent=msg;requestAnimationFrame(()=>r())});
  const artwork=Promise.all(selectArtwork(textureData,touchActive()||coarse).map(loadArtwork));
  roads();await step('正在鋪設石階與參道');terrain();await step('正在架設迴廊與木造殿堂');temples();garden();
- await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();indexWorld();festival.init();mapDraw();arrive();
+ await step('正在栽植花木');botany();nature();craft();brocade();patina();wild();backdrops();indexWorld();festival.init();mapDraw();arrive();
  await step('正在調整光影');outputFrame=renderer(canvas,gl,await artwork,T);requestAnimationFrame(tick)
  }catch(e){problem(e)}
 }

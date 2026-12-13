@@ -35,6 +35,25 @@
   color:var(--chat-paper);
   text-shadow:0 1px 5px #050f0c8c;
 }
+#peopleChat .chatPortraitFrame {
+  position:absolute;
+  left:-clamp(40px,3vw,80px);
+  bottom:-8px;
+  width:clamp(150px,17vw,250px);
+  aspect-ratio:3/4;
+  pointer-events:none;
+  filter:drop-shadow(0 10px 26px #0009);
+  z-index:0;
+}
+#peopleChat #chatPortrait {
+  width:100%;
+  height:100%;
+  background-repeat:no-repeat;
+  background-size:400% 400%;
+  border-radius:48% 48% 8% 8%;
+  opacity:.96;
+  mix-blend-mode:normal;
+}
 #peopleChat .chatSheet::before {
   content:"";
   position:absolute;
@@ -48,6 +67,8 @@
   display:grid;
   gap:12px;
   padding:0 0 5px;
+  position:relative;
+  z-index:1;
 }
 #peopleChat .chatSignature {
   display:flex;
@@ -196,6 +217,7 @@
     --chat-foot:calc(env(safe-area-inset-bottom,0px) + 14px);
   }
   #peopleChat .chatSheet { grid-template-columns:minmax(0,1fr);gap:12px;width:min(580px,100%) }
+  #peopleChat .chatPortraitFrame { width:clamp(108px,32vw,170px); left:-10px; bottom:3px; opacity:.88 }
   #peopleChat .chatSheet::before { top:-11vh;background:linear-gradient(0deg,#071817ff,#0f211ff7 56%,#11231fda 73%,#11231f8c 82%,transparent) }
   #peopleChat .chatSpeech { gap:7px;padding:0 }
   #peopleChat .chatSignature { gap:9px;padding:0 }

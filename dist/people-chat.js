@@ -24,6 +24,7 @@ const hanamiChat = (() => {
     '<path transform="rotate(' + i*72 + ')" d="M0 -1 C-5 -4 -7 -12 -2.3 -15 L0 -12.8 2.3 -15 C7 -12 5 -4 0 -1 Z"/>'
   ).join('')
   dialog.innerHTML = '<div class="chatSheet">' +
+    '<div class="chatPortraitFrame" aria-hidden="true"><div id="chatPortrait" role="img" aria-label="對話人物頭像"></div></div>' +
     '<div class="chatSpeech">' +
       '<div class="chatSignature">' +
       '<svg class="chatSeal" viewBox="-18 -18 36 36" aria-hidden="true">' + petals +
@@ -36,7 +37,22 @@ const hanamiChat = (() => {
     '</div><div id="chatOptions" role="group" aria-label="選擇回應"></div></div>'
   document.body.append(dialog)
   const part = name => dialog.querySelector('#' + name)
-  const line = part('chatLine'), options = part('chatOptions'), exit = part('chatExit')
+  const line = part('chatLine'), options = part('chatOptions'), exit = part('chatExit'), portrait = part('chatPortrait')
+  const adultPortraits={normal:'assets/portraits/adult-normal.png',smile:'assets/portraits/adult-smile.png',talk:'assets/portraits/adult-talk.png'}
+  const portraitCells={
+    m1:0,m2:1,g1:2,k1:3,g2:4,k2:5,g3:6,k3:7,t1:8,t2:9,t3:10,v1:11,v2:12,v3:13,v4:14,v5:15,v6:0,f1:1,f2:2,
+    u1:3,u2:4,u3:5,u4:6,u5:7,u6:8,u7:9,u8:10,u9:11,u10:12,u11:13,u12:14,u13:15,u14:0,u15:1,u16:2,u17:3,u18:4,u19:5,u20:6,u21:7,u22:8,u23:9,u24:10,u25:11,u26:12,u27:13,u28:14,u29:15,u30:0,u31:1,u32:2,u33:3,u34:4,u35:5,u36:6,u37:7,u38:8,u39:9,u40:10,u41:11,u42:12,u43:13,u44:14,u45:15
+  }
+  const familyCells={g1:2,k1:3,g2:4,k2:5,g3:6,k3:7,u1:0,u2:1,u3:8,u4:9,u5:10,u6:11,u7:12,u8:13,u9:14,u10:15}
+  function showPortrait(stage){
+    if(!portrait||id===null)return
+    const person=hanamiCrowd.people.find(p=>p.id===id),kid=person?.role==='kid'
+    const cell=kid&&familyCells[id]!=null?familyCells[id]:(portraitCells[id]??0)
+    const row=Math.floor(cell/4),col=cell%4
+    portrait.style.backgroundImage='url("'+(kid?'assets/portraits/family-normal.png':adultPortraits[stage==='answer'?'talk':stage==='detail'?'smile':'normal'])+'")'
+    portrait.style.backgroundPosition=(col*100/3)+'% '+(row*100/3)+'%'
+    portrait.dataset.expression=stage
+  }
   let id = null, story, record, hudWasHidden, focusBefore, greeting
   const held = new Set()
   const focus = el => el?.focus({preventScroll:true})
@@ -60,6 +76,7 @@ const hanamiChat = (() => {
 
   function begin(stage, text) {
     dialog.dataset.stage = stage
+    showPortrait(stage)
     line.textContent = text
     line.scrollTop = 0
     options.replaceChildren()

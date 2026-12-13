@@ -65,24 +65,26 @@ vec3 worn(vec2 p,vec2 corner){
  return toSRGB(textureGrad(wearAtlas,u,dFdx(p)*.49,dFdy(p)*.49).rgb);
 }
 uniform highp sampler2DArray finishColor;
+uniform highp sampler2DArray scanColor;
 vec4 specimen(vec2 uv){
  vec2 st=clamp(vec2(uv.x,1.-uv.y),.002,.998);
  if(M==28)st=vec2(.004,.013)+st*vec2(.124,.302);
  return texture(finishColor,vec3(st,float(M-20)));
 }
 float spray(vec2 uv){
+ if(M==45)return texture(scanColor,vec3(uv,29.)).a-.20;
  if(M>=26&&M<=28)return specimen(uv).a-(M==27?.096:M==28?.41:.36);
  if(M==16)return texture(flowers,vec2(uv.x,1.-uv.y)).a-.312;
  if(M==19)return texture(pineTex,vec2(uv.x,1.-uv.y)).a-.31;
  if(M==20)return texture(grassTex,vec2(uv.x,1.-uv.y)).a-.30;
  return texture(leafTex,vec2(uv.x,1.-uv.y)).a-.40;
 }`;
-const depthFS=surfaces+`void main(){if((M==16||M==17||M==19||M==20||(M>=26&&M<=28))&&spray(U)<0.) discard;frag=vec4(1.);}`;
+const depthFS=surfaces+`void main(){if((M==16||M==17||M==19||M==20||M==45||(M>=26&&M<=28))&&spray(U)<0.) discard;frag=vec4(1.);}`;
 const surfaceFS=surfaces+`
 uniform highp sampler3D lightField;
 
 // Nine real SH coefficients convolved against the cosine lobe, from Pathway Morning.
-uniform highp sampler2DArray scanMap,scanColor,finishDetail;
+uniform highp sampler2DArray scanMap,finishDetail;
 uniform sampler2D fieldLight;
 vec3 skyIntegral(vec3 n){
  vec3 sky=vec3(3.135769,3.241359,3.39422)*.282095+
@@ -559,6 +561,19 @@ void main(){
      n=normalize(n-.075*(normalize(dFdx(P)+vec3(1e-7))*dFdx(h)+normalize(dFdy(P)+vec3(1e-7))*dFdy(h)));
    }
  }
+ if(M==45){
+   vec4 body=texture(scanColor,vec3(U,29.));
+   albedo=toSRGB(body.rgb)*C;
+   alpha=body.a;
+   roughness=.72;
+   materialAO=.92;
+ }
+ if(M>=46&&M<=49){
+   vec4 backdrop=texture(scanColor,vec3(U,float(30+M-46)));
+   albedo=toSRGB(backdrop.rgb)*C;
+   roughness=.98;
+   materialAO=.98;
+ }
  // All quantities below are linear. Sky irradiance already includes the diffuse cosine integral.
  const float invPi = .31830988618;
  bool bloomCard = M==16 || M==26 || M==28;
@@ -857,6 +872,7 @@ in vec2 coord;out vec4 frag;
 uniform vec3 solar;
 uniform highp sampler2D historyTex;
 uniform float temporalWeight;
+uniform float gradeMode,grainStrength,vignette,handheld,focalMM;
 float distAt(vec2 uv){float z=texture(depthMap,uv).r;return .075/(1.-z*(1.-.075/430.));}
 // Depth reconstructed in camera metres, positive Z forward. Pick the shorter
 // finite difference to keep silhouettes from contaminating the floor normal.
@@ -924,9 +940,25 @@ void main(){
   for(int k=0;k<15;k++){uv+=stepUV;rays+=step(210.,distAt(uv));}
   col+=vec3(1.,.79,.54)*rays*.004*solar.z*day*max(0.,1.-distance(st,solar.xy));
  }
- col=max(vec3(0.),col*(1.-.16*dot(st-.5,st-.5)));
+ float luma=dot(col,vec3(.2126,.7152,.0722));
+ if(gradeMode<.5){
+   col=mix(col,vec3(luma)*vec3(.98,1.01,1.05),.075);
+   col*=.985;
+ }else if(gradeMode<1.5){
+   col=mix(col,vec3(luma)*vec3(1.02,1.01,.98),.095);
+   col=pow(max(col,vec3(0.)),vec3(.985));
+ }else if(gradeMode<2.5){
+   col*=vec3(1.035,.986,.925);
+   col=pow(max(col,vec3(0.)),vec3(.965));
+ }else{
+   col*=vec3(.91,.97,1.08);
+   col=pow(max(col,vec3(0.)),vec3(1.025));
+ }
+ float edge=dot(st-.5,st-.5);
+ col*=1.-vignette*clamp(edge*1.42,0.,1.);
+ col=max(vec3(0.),col);
  col=toSRGB(ACESFilmicToneMapping(col));
- col+=.0039*(hash(gl_FragCoord.xy)-.5);
+ col+=grainStrength*(hash(gl_FragCoord.xy+time*17.13)-.5);
  if(temporalWeight>0.){
   vec3 old=texture(historyTex,st).rgb;
   float change=length(old-col);

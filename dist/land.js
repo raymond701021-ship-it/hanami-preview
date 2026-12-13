@@ -1,3 +1,11 @@
+// Photographic layers for the unreachable horizon. The walkable garden remains
+// real 3D, while these four planes replace the old low-detail far silhouette.
+function backdrops(){
+ card(0,25,-124,240,92,0xffffff,46,0);
+ card(-124,25,10,250,92,0xffffff,47,Math.PI/2);
+ card(0,27,166,240,94,0xffffff,48,Math.PI);
+ card(124,27,10,250,94,0xffffff,49,-Math.PI/2);
+}
 const areas=[
 ['參道鳥居','手水舍','拜殿','本殿','內陣','神樂殿','寶物殿','繪馬殿','祈禱室','御守授與所','神職居所','客殿','木造迴廊'],
 ['社務所','倉庫','更衣室','休息室','廚房'],
