@@ -55,11 +55,20 @@ const festival=(()=>{
      }
    }
    // Rounded profiles use height, half-width/depth, centre x/z.
-   function panel(b,t,c,rows,N=K,fold=0){
+   function panel(b,t,c,rows,N=K,fold=0,neckline=false){
      patch(b,N,rows.length-1,t,c,(u,v,i)=>{
        const [y,w,d,x=0,z=0,to=b,blend=0]=rows[i]
        const a=(u-.5)*tau,pleat=fold*(1-v*.68)*(.59*cos(a*10)+.38*sin(a*14+.66*v)+.18*cos(a*20))
-       return [x+(w+pleat)*sin(a),y,z+(d+pleat)*cos(a),u,1-v,undefined,to,blend]
+       const across=x+(w+pleat)*sin(a)
+       let depth=z+(d+pleat)*cos(a)
+       if(neckline&&cos(a)>0){
+         // Fold the centre front back into the robe below the two lapels.
+         // Keep a clearance even where a low-detail torso spans the opening.
+         const opening=mix(.042,.077,smooth(1.238,1.35,y))
+         const inset=(1-smooth(opening,opening+.038,abs(across)))*smooth(1.225,1.29,y)
+         depth-=.043*inset*smooth(.06,.55,cos(a))
+       }
+       return [across,y,depth,u,1-v,undefined,to,blend]
      })
    }
    function oval(b,t,c,x,y,z,w,h,d,n=R,rings=Math.max(3,n>>1),tilt=0){
@@ -100,14 +109,14 @@ const festival=(()=>{
    for(const s of [-1,1])if(mid)oval(2,-2,skintone,s*.078*head,HP(1.519),-.001,.014*head,.027*head,.015*head,8)
    if(woman||!kid){
      const throat=[
-       [1.262,.002,.117],[1.3,.034,.102],[1.338,.045,.081],[1.366,.05,.066],
-       [1.383,.047,.053],[1.393,.044,.046],[1.408,.041,.043],[1.43,.041,.046],[1.455,.04,.05],[1.477,.034,.05]]
+       [1.245,.014,.122],[1.265,.03,.117],[1.3,.051,.094],[1.338,.065,.073],[1.366,.066,.057],
+       [1.383,.060,.051],[1.393,.049,.045],[1.408,.041,.043],[1.43,.041,.046],[1.455,.04,.05],[1.477,.034,.05]]
      patch(1,mid?24:10,throat.length-1,-2,skintone,(u,v,i)=>{
        const [y,w,z]=throat[i],a=tau*(u-.5)
        const phi=sin(a),h=cos(a)
        const back=mix(.012,.043,smooth(1.335,1.407,y))
-       const wedge=1-smooth(1.34,1.395,y)
-       const depth=h>0?z*mix(h,1.-.1*phi*phi,wedge*smooth(0,.21,h)):back*h
+       const wedge=1-smooth(1.336,1.4,y)
+       const depth=h>0?z*mix(h,1.-.16*phi*phi,wedge*smooth(0,.21,h)):back*h
        const blend=smooth(1.41,1.477,y)
        return [w*phi,y,depth+.003*blend,u,1-v,undefined,2,blend]
      })
@@ -125,23 +134,22 @@ const festival=(()=>{
      return [head*(.09+wave)*(kid?1.09:1)*x*cos(angle),HP(1.551+(.132+wave)*sin(angle)),head*(-.011+(.111+wave)*s*cos(angle)),u+.043*sin(a*2)*sin(v*pi),v]
    })
    if(mid&&woman){
-     // Parting, temple sweep and flyaway hairs lie on the crown, with irregular tapered tips.
-     const parting=.19*sin(3*j+serial*.49)-.08
-     for(const side of [-1,1])for(let k=0;k<(fine?16:4);k++){
-       const seed=k*2.38+serial*1.17+side
-       const stray=k>=5
-       const width=stray?.003+.005*cos(seed)*cos(seed):.062
-       const tilt=woman&&!miko&&j%3===1?.021:.002
-       patch(2,stray?2:5,fine?10:5,-3,hair,(u,t)=>{
-         const v=1-t
-         const sweep=(.93+.26*sin(seed))*v
-         const angle=parting+side*(.028+sweep+(u-.5)*width*(1-.98*v*v))
-         const fringe=(.062+.0035*sin(seed)+.009*cos(k*1.15))*(1-.47*v*v)-tilt
-         const y=1.55+fringe-.036*v*v+.052*(1-v)*(1-v)+.006*sin(v*pi+k*.6)
-         const slope=Math.sqrt(Math.max(.002,1-sq((y-1.551)/.132)))
-         const distance=.0018*sin(u*pi)+.0017*cos(seed+2*v)
-         return [(head*.091*slope+distance)*sin(angle),HP(y),
-            head*(-.011+.112*slope*cos(angle))+distance,.07+.05*k+u*.036,v]
+     // Sweep each side of the part in overlapping locks. Very thin isolated
+     // triangles flicker across the forehead when the handheld tier scales down.
+     const parting=.145*sin(3*j+serial*.49)-.05
+     for(const side of [-1,1]){
+       const shift=side*(.025*sin(serial*.7+j))
+       patch(2,fine?20:10,fine?14:7,-3,hair,(u,t)=>{
+         const drift=.025*sin(u*10+j)*sin(pi*u)
+         const a=parting+side*(.019+u*1.38+t*(.13+.22*u)+drift)
+         const lock=(miko?.013:.019)+shift
+         const edge=1.618+.007*sin(u*6.8+serial*2)-.134*u*u-
+             lock*sin(u*pi)-.01*(1-smooth(.0,.17,u))
+         const bottom=Math.asin(clamp((edge-1.551)/.133,-.89,.9))
+         const tilt=mix(bottom,1.47,t)
+         const r=.0036*sin(pi*u)+.00085*cos(u*39+t*3)
+         return [head*(.092+r)*sin(a)*cos(tilt),HP(1.551+(.134+r)*sin(tilt)),
+           head*(-.011+(.113+r)*cos(a)*cos(tilt)),.06+.76*u+.045*t,t]
        },false)
      }
    }
@@ -175,28 +183,26 @@ const festival=(()=>{
      oval(2,0,gold,.098,1.55,-.034,.01,.011,.011,6)
    }
    if(mid&&!woman){
-     // Layer the fringe across the forehead; stop each lock well above the eyes.
-     for(let k=0;k<(fine?14:6);k++){
-       const a=(k/(fine?13:5)-.5)*1.72,offset=.32*cos(j*1.02+serial)
-       patch(2,fine?5:3,8,-3,hair,(u,t)=>{
-         const width=(u-.5)*(.182+.014*sin(2.5*k))*(.04+t*1.6)
-         const angle=a+width+offset*(1-t)-.24*t
-         const slope=.324+.26*sin(k*.74+.49*j)*.22+.117*cos(a*3.6)+t*.83
-         const depth=.003*sin(pi*u)*sin(t*2.6)+.001*cos(k)
-         return [head*(.092+depth)*sin(angle)*cos(slope),
-           HP(1.551+.135*sin(slope)),head*(-.01+(.111+depth)*cos(angle)*cos(slope)),
-           .04+.061*k+.049*u,t]
-       },false)
-     }
+     // A continuous swept fringe keeps the silhouette stable at handheld resolution.
+     patch(2,fine?32:15,fine?10:6,-3,hair,(u,t)=>{
+       const a=(u-.5)*2.65+.28*(1-t)*cos(serial+j)
+       const wave=.043*cos(18*u+serial)*sin(pi*u)+.019*cos(44*u-j)
+       const root=.526-.4*sq(a)+.065*cos(3.1*a+j)+wave
+       const angle=mix(root,1.45,t)
+       const depth=.002*sin(29*u+3*t)+.001*cos(40*u)
+       return [head*(.092+depth)*sin(a)*cos(angle),
+          HP(1.551+.135*sin(angle)),head*(-.01+(.112+depth)*cos(a)*cos(angle)),
+          .05+.87*u+.062*t,t]
+     },false)
    }
    const jacket=cloth
    const border=miko?0xa12732:woman?0xfff2dc:kid?0xfdf2d8:0x343349
-   panel(1,jacket,hue,[[.79,.162*width,.112,0,-.004,0,1],[.89,.151*width,.114,0,-.003,0,.84],[.995,.138*width,.102,0,.002,0,.46],[1.084,.146*width,.111],[1.153,.165*width,.122,0,.007],[1.228,.177*width,.126,0,.004],[1.297,.187*width,.099],[1.342,.181*width,.078],[1.37,.112,.057],[1.378,.048,.039]],K,.004)
+   panel(1,jacket,hue,[[.79,.162*width,.112,0,-.004,0,1],[.89,.151*width,.114,0,-.003,0,.84],[.995,.138*width,.102,0,.002,0,.46],[1.084,.146*width,.111],[1.153,.165*width,.122,0,.007],[1.228,.177*width,.126,0,.004],[1.297,.187*width,.099],[1.342,.181*width,.078],[1.37,.112,.057],[1.378,.048,.039]],fine?36:mid?22:12,.004,woman||!kid)
    if(woman||!kid){
      for(const s of [-1,1]){
        // Raise one lapel over the other; continue the inner fold under the obi.
-       let raw=[[.041*s,1.396,-.041],[.064*s,1.394,-.004],[.076*s,1.372,.045],
-         [.072*s,1.342,.079],[.053*s,1.301,.104],[.026*s,1.262,.129],
+       let raw=[[.041*s,1.396,-.041],[.064*s,1.394,-.004],[.071*s,1.372,.059],
+         [.072*s,1.342,.083],[.053*s,1.301,.107],[.026*s,1.262,.129],
          [-.012*s,1.213,.143],[-.067*s,1.155,.133],[-.09*s,1.091,.102],[-.1*s,1.053,.089]]
        raw=raw.map(([x,y,z],i)=>[x,y,z+(s<0?.008:0)*smooth(2,5,i)])
        band(1,0,border,raw,.054)
@@ -240,23 +246,26 @@ const festival=(()=>{
    }
    for(const s of [1,-1]){
      const i=s>0?0:1,arm=4+i,leg=6+i,shin=8+i,foot=10+i,hand=12+i
-     const sx=s*.211*width,ax=s*.243*width
+     const sx=s*.202*width,ax=s*.237*width
      const lower=woman?1.011:.966
      // Deep rectangular furisode drape with an arm slot. The upper arm swings
      // at the shoulder while a separately weighted cuff rotates at the elbow.
-     panel(arm,jacket,hue,[[lower-.039,.071,.078,ax,.033,hand,.72],[lower+.028,.088,.088,ax,.012,hand,.24],[1.16,.082,.086,ax,0],[1.265,.078,.088,sx,.003],[1.31,.072,.078,sx*.91,0],[1.332,.057,.067,sx*.865,0],[1.35,.042,.054,sx*.74,0],[1.356,.012,.011,sx*.66,0]],fine?20:R,.0045)
+     panel(arm,jacket,hue,[[lower-.039,.071,.078,ax,.033,hand,.72],[lower+.028,.088,.088,ax,.012,hand,.24],[1.125,.079,.083,ax-s*.007,-.005],[1.18,.078,.082,sx+s*.018,-.003],[1.24,.075,.085,sx+s*.008,0],[1.265,.074,.087,sx,.003],[1.31,.07,.076,sx*.91,0],[1.332,.057,.067,sx*.865,0],[1.35,.042,.054,sx*.74,0],[1.356,.012,.011,sx*.66,0]],fine?20:R,.0045)
      if(woman){
-       patch(arm,mid?12:6,6,jacket,hue,(u,v)=>{
-         const a=tau*(u-.5),z=.042+.003*cos(a)
-         return [ax+.065*sin(a)*(v*.5+.58),.699+.503*v+.028*sq(cos(a))*(1-v),z+(.136-.059*v)*cos(a),u,1-v,undefined,hand,(1-v)*.47]
+       patch(arm,fine?24:mid?14:6,mid?10:6,jacket,hue,(u,v)=>{
+         const a=tau*(u-.5),z=.023+.003*cos(a)
+         const fold=.0075*sin(7*a+v*2.1)+.003*cos(a*11-4*v)
+         const bottom=.025*sq(cos(a))+.018*cos(a)+.011*cos(4*a)
+         const x=ax-s*.023*v+(.066+fold)*sin(a)*(.45+.55*v)
+         return [x,.682+.465*v+bottom*(1-v),z+(.121-.058*v+fold)*cos(a),u,1-v,undefined,hand,(1-v)*.425]
        })
      }
      const hx=ax+s*.018
      panel(hand,jacket,hue,[[.803,.053,.057,hx,.071],[.887,.061,.06,hx,.049],[1.007,.071,.077,ax,.028],[1.05,.051,.061,ax,.016]],R)
      panel(hand,0,border,[[.791,.054,.056,hx,.072],[.811,.055,.06,hx,.071]],R)
-     panel(hand,-2,skintone,[[.681,.018,.024,hx,.096],[.714,.022,.041,hx,.093],[.759,.022,.038,hx,.085],[.811,.019,.027,hx,.073]],mid?9:5)
+     panel(hand,-2,skintone,[[.687,.011,.021,hx,.096],[.71,.018,.033,hx,.093],[.746,.019,.034,hx,.09],[.767,.017,.029,hx,.085],[.811,.019,.027,hx,.073]],mid?9:5)
      if(fine){
-       for(let k=0;k<4;k++)oval(hand,-2,skintone,hx-s*.009,.681+.004*abs(k-2),.069+k*.016,.0085,.032-.004*abs(k-2),.009,6,4,s*.18)
+       for(let k=0;k<4;k++)oval(hand,-2,skintone,hx-s*.006,.68+.006*abs(k-2),.069+k*.017,.007,.034-.005*abs(k-2),.0079,8,5,s*.24)
        oval(hand,-2,skintone,hx-s*.015,.736,.121,.011,.034,.012,7,4,-s*.33)
      }
      if(!woman){
@@ -298,7 +307,7 @@ const festival=(()=>{
      const s=i?-1:1,holding=night&&i===1,g=i===0?p.gesture:0,folded=p.role==='miko'&&!night
      const present=active&&!kid?.085*(sin(4.7*t)+1):0
      const armSwing=holding?-.22+.08*v:folded?-.16:.225*s*v-.05
-     m[4+i]=joint(m[1],s*.172*width,1.305,0,armSwing-g*.51-(vendor?.11:0),0,s*(holding?.27:.034+g*.35))
+     m[4+i]=joint(m[1],s*.172*width,1.305,0,armSwing-g*.51-(vendor?.11:0),0,s*(holding?.235:.009+.033*sin(t*.93+p.variant)+g*.35))
      m[12+i]=joint(m[4+i],s*.244*width,1.009,.019,holding?-.98:(folded?-.54:-.085)-g*1.58-present-(vendor?.49:0),0,-s*(folded?.88:.09))
      if(dance){
        const rise=sin(2.17*q+i*2.1)
@@ -357,10 +366,10 @@ const festival=(()=>{
  function carry(p,bones,time,lod){
    const {width,scale}=proportions(p)
    // A suspended paper lantern hangs vertically even as the elbow rotates.
-   const [x,y,z]=position(bones[13],-.261*width,.706,.095)
+   const [x,y,z]=position(bones[13],-.237*width-.018,.706,.095)
    const swing=.034*sin(p.phase+.65)*p.speed+.007*sin(time*2+p.variant)
    const X=x+sin(p.yaw)*swing,Z=z+cos(p.yaw)*swing
-   const h=y-.284*scale,r=.103*scale,color=p.role==='miko'?0xffd196:p.female?0xff9251:0xffbc78
+   const h=y-.284*scale,r=.103*scale,color=p.role==='miko'?0xffbf79:p.female?0xff9251:0xffbc78
    let n=lod?16:8
    for(let s of [-1,1]){
      rod(x,y,z,X+s*cos(p.yaw)*r*.7,h+r*1.14,Z-s*sin(p.yaw)*r*.7,.005,ink,0,.004,5)
@@ -373,7 +382,7 @@ const festival=(()=>{
      for(let j=0;j<n;j++){
        let a=tau*j/n,b=tau*(j+1)/n
        const at=(a,k)=>[X+r*profile(k)*sin(a),h+r*2.26*(k-.5),Z+r*profile(k)*cos(a)]
-       quad(live,at(a,v),at(b,v),at(b,w),at(a,w),[sin((a+b)/2),0,cos((a+b)/2)],color,5)
+       quad(live,at(a,v),at(b,v),at(b,w),at(a,w),[sin((a+b)/2),0,cos((a+b)/2)],color,40,1,10/rows)
      }
    }
    for(let s of [-1,1])rod(X,h+r*1.09*s,Z,X,h+r*1.28*s,Z,r*.71,0x411e18,0,r*.69,n)

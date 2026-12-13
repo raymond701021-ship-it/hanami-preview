@@ -518,7 +518,7 @@ void main(){
    }else if(M==3){
     vec2 field=abs(N.z)>abs(N.x)?P.xz:P.zx;
     finish(2,field*vec2(.79,-.76),vec3(.625,.67,.74),.28,.32,albedo,n,materialAO,roughness);
-   }else if(M==4||M==5){
+   }else if(M==4||M==5||M==40){
     vec2 plane=vec2(abs(N.x)>abs(N.z)?P.z:P.x,P.y);
     finish(5,plane*vec2(2.2,-2.2),fromSRGB(C)*1.18,.66,.235,albedo,n,materialAO,roughness);
    }else if(M==13){
@@ -624,7 +624,7 @@ void main(){
   color += kd*sunRadiance*invPi*(front*(bloomCard?.86:.94)+wrap+scatter);
   vec3 transmittedSky = skyIntegral(-n)*vec3(.242,.26,.29);
   color += rho*filterColor*day*ao*(transmittedSky*skyAccess*through+.036);
- }else if(M!=5 && M!=18 && M!=9){
+ }else if(M!=5 && M!=40 && M!=18 && M!=9){
   // GGX with height-correlated Smith visibility and a roughness-filtered sky reflection.
   vec3 hSun = normalize(sun+V);
   float nh = clamp(dot(n,hSun),0.,1.), vh = clamp(dot(V,hSun),0.,1.);
@@ -645,7 +645,7 @@ void main(){
   color += dfg*specAccess*mix(vec3(.022,.037,.081),env*.67,day);
  }
  // Local lanterns light the actual receiving surfaces with a smooth finite range.
- if(M!=5 && M!=9 && M!=18){
+ if(M!=5 && M!=40 && M!=9 && M!=18){
   for(int j=0;j<4;j++){
    vec3 center = j==0?lampA:j==1?lampB:j==2?lampC:lampD;
    vec3 delta = center-P;
@@ -670,11 +670,19 @@ void main(){
     vec3 lampF = f0+(1.-f0)*pow(1.-clamp(dot(V,halfDir),0.,1.),5.);
     response += lampF*(la2*localNL*.5/(den*den*max(.0001,lv+ll)));
    }
-   color += response*lampColor*attenuation*flicker*(.15+1.51*(1.-day));
+   float localStrength=(M>=30&&M<40)?(skinSurface?.79:.67):1.;
+   color += response*lampColor*attenuation*flicker*(.15+1.51*(1.-day)*localStrength);
   }
  }
  if(M==4) color += rho*lampColor*(1.-day)*(.047+.24*lampScatter);
  if(hero&&M==4)color+=rho*day*skyIntegral(-n)*(.061+.101*max(0.,-nl)*sunlit);
+ if(M==40){
+   // Paper ribs are attached to the shell as it swings, not to the world grid.
+   float rib=1.-smoothstep(.012,.108,abs(fract(U.y)-.5));
+   float grain=.935+.09*vnoise(U*vec2(12.,18.));
+   float paper=grain*(1.-.44*rib)*(.48+.52*nv);
+   color=rho*(paper*(1.42+.045*sin(4.3*time)))+lampColor*.028;
+ }
  if(M==5){
   float fiber = .88+.15*vnoise(world*30.)+.039*sin(P.y*124.);
   float flicker = 1.+.042*sin(P.x*5.+time*5.)+.021*sin(time*17.);
