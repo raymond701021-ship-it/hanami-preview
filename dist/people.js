@@ -24,13 +24,26 @@ const festival=(()=>{
     const e=worldEye||[player.x,viewHeight,player.z];
     return Math.hypot(p.x-e[0],p.y-e[1],p.z-e[2]);
   }
+  const tints=[0xffffff,0xeef2ff,0xfff0e6,0xf0fff0,0xfff8f0,0xf6eeff];
+  function appearance(id){
+    let hash=2166136261;
+    for(const letter of id)hash=Math.imul(hash^letter.charCodeAt(0),16777619)>>>0;
+    return {
+      flip:(hash&1)===1,
+      color:tints[(hash>>>1)%tints.length],
+      scale:.96+.08*((hash>>>8)%1001)/1000
+    };
+  }
+  const looks=new Map(hanamiCrowd.people.map(p=>[p.id,appearance(p.id)]));
   function billboard(p,t){
     const e=worldEye||[player.x,viewHeight,player.z];
     const dx=e[0]-p.x,dz=e[2]-p.z,n=norm(dx,dz);
     // right points across the camera-facing plane.  The atlas is transparent
     // around the photographed person, so no generated body geometry is needed.
     const rx=dz/n,rz=-dx/n;
-    const [w,h]=roleSize(p);
+    const {flip,color,scale}=looks.get(p.id);
+    const [w,baseHeight]=roleSize(p);
+    const h=baseHeight*scale;
     const breathing=1+.012*Math.sin(t*2.2+p.phase);
     const bottom=p.y+.012,top=bottom+h*breathing;
     const cx=p.x,cz=p.z;
@@ -38,16 +51,19 @@ const festival=(()=>{
     const B=[cx+rx*w*.5,bottom,cz+rz*w*.5];
     const C=[cx+rx*w*.5,top,cz+rz*w*.5];
     const D=[cx-rx*w*.5,top,cz-rz*w*.5];
-    const tile=roleTile(p),u0=(tile&1)*.5,v0=(tile>>1)*.5;
+    const tile=roleTile(p),uc=(tile&1)*.5+.25,v0=(tile>>1)*.5;
+    const half=.25*(w/h)*(646/608);
+    const left=flip?uc+half:uc-half;
+    const right=flip?uc-half:uc+half;
     // A camera-facing normal gives the billboard a plausible key-light
     // response while the renderer's dynamic pass keeps both sides visible.
     const N=[dx/n,0,dz/n];
-    live.v(A,N,u0,v0,0xffffff,45);
-    live.v(B,N,u0+.5,v0,0xffffff,45);
-    live.v(C,N,u0+.5,v0+.5,0xffffff,45);
-    live.v(A,N,u0,v0,0xffffff,45);
-    live.v(C,N,u0+.5,v0+.5,0xffffff,45);
-    live.v(D,N,u0,v0+.5,0xffffff,45);
+    live.v(A,N,left,v0+.5,color,45);
+    live.v(B,N,right,v0+.5,color,45);
+    live.v(C,N,right,v0,color,45);
+    live.v(A,N,left,v0+.5,color,45);
+    live.v(C,N,right,v0,color,45);
+    live.v(D,N,left,v0,color,45);
   }
   function lantern(p,t,d){
     const night=hour>=18||hour<5.5;

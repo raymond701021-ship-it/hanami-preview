@@ -98,7 +98,7 @@ function renderer(canvas,gl,pictures=[],T){
  const scans=pictures.slice(6,24),tiles=pictures.slice(24,36),n=pictures[24].width
  arrayMap(11,scans.filter((_,i)=>i%3!==0).concat(pictures[46]),false,mapSize)
  const portraits=[49,51,52,53].flatMap(i=>[0,1,2,3].map(quadrant=>({bitmap:pictures[i],quadrant})))
- arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49),pictures[50],portraits,pictures.slice(54,57),pictures.slice(58,63)),true,mapSize)
+ arrayMap(13,scans.filter((_,i)=>i%3===0).concat(pictures[45],pictures.slice(47,49),pictures[50],portraits,pictures.slice(54,58),pictures.slice(58,62)),true,mapSize)
  arrayMap(14,tiles.filter((_,i)=>i%2===0).concat(pictures.slice(41,45)),true,n)
  arrayMap(15,tiles.filter((_,i)=>i%2!==0),false,n)
  arrayMap(3,pictures.slice(36,41),true,n,n/2,false)
@@ -134,8 +134,8 @@ function renderer(canvas,gl,pictures=[],T){
  }
  function size(){
   let handheld=touchActive(),px=innerWidth*innerHeight;
-  let samples=handheld?[.86,1.26,1.65,2.24]:[.88,1.14,1.52,2.5];
-  let dpr=Math.min(Math.max(devicePixelRatio,handheld?1:[.84,1,1.14,1.85][quality]),samples[quality],Math.sqrt((handheld?[.46,.78,1.38,2.1]:[.78,1.44,3.2,11.5])[quality]*1e6/px))*(handheld?mobileScale:1);
+  let samples=handheld?[1.1,1.6,2.0,2.4]:[.88,1.14,1.52,2.5];
+  let dpr=Math.min(Math.max(devicePixelRatio,handheld?1:[.84,1,1.14,1.85][quality]),samples[quality],Math.sqrt((handheld?[.72,1.3,2.0,2.6]:[.78,1.44,3.2,11.5])[quality]*1e6/px))*(handheld?mobileScale:1);
   let w=shot4K?3840:Math.max(2,Math.round(innerWidth*dpr)),h=shot4K?2160:Math.max(2,Math.round(innerHeight*dpr));
   if(w===canvas.width&&h===canvas.height&&lastQ===quality&&lastStill===shot4K&&lastTouch===handheld)return;
   lastStill=shot4K;lastTouch=handheld;

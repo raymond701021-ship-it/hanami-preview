@@ -38,19 +38,31 @@ const hanamiChat = (() => {
   document.body.append(dialog)
   const part = name => dialog.querySelector('#' + name)
   const line = part('chatLine'), options = part('chatOptions'), exit = part('chatExit'), portrait = part('chatPortrait')
-  const adultPortraits={normal:'assets/portraits/adult-normal.png',smile:'assets/portraits/adult-smile.png',talk:'assets/portraits/adult-talk.png'}
-  const portraitCells={
-    m1:0,m2:1,g1:2,k1:3,g2:4,k2:5,g3:6,k3:7,t1:8,t2:9,t3:10,v1:11,v2:12,v3:13,v4:14,v5:15,v6:0,f1:1,f2:2,
-    u1:3,u2:4,u3:5,u4:6,u5:7,u6:8,u7:9,u8:10,u9:11,u10:12,u11:13,u12:14,u13:15,u14:0,u15:1,u16:2,u17:3,u18:4,u19:5,u20:6,u21:7,u22:8,u23:9,u24:10,u25:11,u26:12,u27:13,u28:14,u29:15,u30:0,u31:1,u32:2,u33:3,u34:4,u35:5,u36:6,u37:7,u38:8,u39:9,u40:10,u41:11,u42:12,u43:13,u44:14,u45:15
+  const faceSheets=['youth.png','adult.png','guests.png','families.png']
+  const portraitCells=new Map()
+  let women=0, men=0, girls=0
+  for(const person of hanamiCrowd.people){
+    if(person.id==='m1'){
+      portraitCells.set(person.id,{file:'miko-face.png'})
+    }else if(person.role==='kid'){
+      const cell=person.female?[13,15][girls++%2]:14
+      portraitCells.set(person.id,{file:'families.png',cell})
+    }else{
+      const index=person.female?women++:men++
+      const file=faceSheets[Math.floor(index/8)]
+      const cell=(person.female?0:8)+index%8
+      portraitCells.set(person.id,{file,cell})
+    }
   }
-  const familyCells={g1:2,k1:3,g2:4,k2:5,g3:6,k3:7,u1:0,u2:1,u3:8,u4:9,u5:10,u6:11,u7:12,u8:13,u9:14,u10:15}
   function showPortrait(stage){
     if(!portrait||id===null)return
-    const person=hanamiCrowd.people.find(p=>p.id===id),kid=person?.role==='kid'
-    const cell=kid&&familyCells[id]!=null?familyCells[id]:(portraitCells[id]??0)
-    const row=Math.floor(cell/4),col=cell%4
-    portrait.style.backgroundImage='url("'+(kid?'assets/portraits/family-normal.png':adultPortraits[stage==='answer'?'talk':stage==='detail'?'smile':'normal'])+'")'
-    portrait.style.backgroundPosition=(col*100/3)+'% '+(row*100/3)+'%'
+    const {file,cell}=portraitCells.get(id)
+    const path='assets/generated/runtime/people/'+file
+    const url=textureData.find(src=>src.startsWith(path))||path
+    portrait.style.backgroundImage='url("'+url+'")'
+    portrait.style.backgroundSize=cell===undefined?'100%':'400% 400%'
+    portrait.style.backgroundPosition=cell===undefined?'center':
+      (cell%4*100/3)+'% '+(Math.floor(cell/4)*100/3)+'%'
     portrait.dataset.expression=stage
   }
   let id = null, story, record, hudWasHidden, focusBefore, greeting

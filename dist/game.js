@@ -22,7 +22,7 @@ function tuneMobile(now){
  if(!frameSamples)samplingStart=now;
  if(++frameSamples<24||now-samplingStart<950)return;
  let ms=(now-samplingStart)/Math.max(1,frameSamples-1);frameSamples=0;
- if(ms>41)mobileScale=Math.max(.68,mobileScale-.12);
+ if(ms>41)mobileScale=Math.max(.85,mobileScale-.08);
  else if(ms<24)mobileScale=Math.min(1,mobileScale+.08)
 }
 quality=coarse?1:(innerWidth*devicePixelRatio>=3100?3:2);
@@ -323,7 +323,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=769c289bf6');
+ const T=await import('./vendor/three.module.js?v=4341a86c5d');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');

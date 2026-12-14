@@ -563,6 +563,7 @@ void main(){
  }
  if(M==45){
    vec4 body=texture(scanColor,vec3(U,29.));
+   if(body.a<.5)discard;
    albedo=toSRGB(body.rgb)*C;
    alpha=body.a;
    roughness=.72;
@@ -571,6 +572,8 @@ void main(){
  if(M>=46&&M<=49){
    vec4 backdrop=texture(scanColor,vec3(U,float(30+M-46)));
    albedo=toSRGB(backdrop.rgb)*C;
+   float feather=smoothstep(.0,.22,U.y)*smoothstep(1.,.86,U.y)*smoothstep(0.,.06,U.x)*smoothstep(1.,.94,U.x);
+   if(feather<fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837)))))discard;
    roughness=.98;
    materialAO=.98;
  }
