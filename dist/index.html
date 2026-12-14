@@ -606,7 +606,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
   @keyframes chatIn { from { opacity:0 } to { opacity:1 } }
 }
 </style>
-<meta name="hanami-revision" content="6f1662dee4b2714f5108138e7a2b37f9da9feada"></head><body>
+<meta name="hanami-revision" content="77dbab72e35791d32cb76b567d94335f5a22ec1d"></head><body>
 <canvas id="scene" tabindex="0" aria-label="花見神社 3D 園區，拖曳轉向，使用 WASD 或左搖桿漫步"></canvas>
 <div id="hud">
 <header>
@@ -649,7 +649,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
 <label class="check"><input type="checkbox" id="cycle">自動日夜循環</label>
 <div class="separator"></div>
 <span class="small">渲染畫質</span><div class="switches" id="qualities"><button>低</button><button>中</button><button>高</button><button>極致</button></div>
-<label class="check"><input type="checkbox" id="showPeople" checked>顯示遊客、巫女與攤販</label>
+<label class="check"><input type="checkbox" id="showPeople">顯示遊客、巫女與攤販</label>
 <label class="check"><input type="checkbox" id="perf">顯示即時效能</label>
 <button id="pan" class="bar">鎖定滑鼠視角</button>
 <button id="return" class="bar">回到參道入口</button>
@@ -667,7 +667,7 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
 
 
 
-<link rel="preload" as="script" href="textures.js?v=6f1662dee4"><link rel="preload" as="script" href="irradiance.js?v=6f1662dee4"><link rel="preload" as="script" href="geometry.js?v=6f1662dee4"><link rel="preload" as="script" href="scanbase.js?v=6f1662dee4"><link rel="preload" as="script" href="scans.js?v=6f1662dee4"><link rel="preload" as="script" href="land.js?v=6f1662dee4"><link rel="preload" as="script" href="temples.js?v=6f1662dee4"><link rel="preload" as="script" href="garden.js?v=6f1662dee4"><link rel="preload" as="script" href="botany.js?v=6f1662dee4"><link rel="preload" as="script" href="nature.js?v=6f1662dee4"><link rel="preload" as="script" href="sound.js?v=6f1662dee4"><link rel="preload" as="script" href="physics.js?v=6f1662dee4"><link rel="preload" as="script" href="shaders.js?v=6f1662dee4"><link rel="preload" as="script" href="film.js?v=6f1662dee4"><link rel="preload" as="script" href="renderer.js?v=6f1662dee4"><link rel="preload" as="script" href="sakura.js?v=6f1662dee4"><link rel="preload" as="script" href="patina.js?v=6f1662dee4"><link rel="preload" as="script" href="craft.js?v=6f1662dee4"><link rel="preload" as="script" href="wild.js?v=6f1662dee4"><link rel="preload" as="script" href="game.js?v=6f1662dee4"><link rel="preload" as="script" href="touch.js?v=6f1662dee4"><link rel="preload" as="script" href="people-routes.js?v=6f1662dee4"><link rel="preload" as="script" href="people-stories.js?v=6f1662dee4"><link rel="preload" as="script" href="people-chat.js?v=6f1662dee4"><link rel="preload" as="script" href="people.js?v=6f1662dee4"><script>(async function loadSceneScripts(urls){
+<link rel="preload" as="script" href="textures.js?v=77dbab72e3"><link rel="preload" as="script" href="irradiance.js?v=77dbab72e3"><link rel="preload" as="script" href="geometry.js?v=77dbab72e3"><link rel="preload" as="script" href="scanbase.js?v=77dbab72e3"><link rel="preload" as="script" href="scans.js?v=77dbab72e3"><link rel="preload" as="script" href="land.js?v=77dbab72e3"><link rel="preload" as="script" href="temples.js?v=77dbab72e3"><link rel="preload" as="script" href="garden.js?v=77dbab72e3"><link rel="preload" as="script" href="botany.js?v=77dbab72e3"><link rel="preload" as="script" href="nature.js?v=77dbab72e3"><link rel="preload" as="script" href="sound.js?v=77dbab72e3"><link rel="preload" as="script" href="physics.js?v=77dbab72e3"><link rel="preload" as="script" href="shaders.js?v=77dbab72e3"><link rel="preload" as="script" href="film.js?v=77dbab72e3"><link rel="preload" as="script" href="renderer.js?v=77dbab72e3"><link rel="preload" as="script" href="sakura.js?v=77dbab72e3"><link rel="preload" as="script" href="patina.js?v=77dbab72e3"><link rel="preload" as="script" href="craft.js?v=77dbab72e3"><link rel="preload" as="script" href="wild.js?v=77dbab72e3"><link rel="preload" as="script" href="game.js?v=77dbab72e3"><link rel="preload" as="script" href="touch.js?v=77dbab72e3"><link rel="preload" as="script" href="people-routes.js?v=77dbab72e3"><link rel="preload" as="script" href="people-stories.js?v=77dbab72e3"><link rel="preload" as="script" href="people-chat.js?v=77dbab72e3"><link rel="preload" as="script" href="people.js?v=77dbab72e3"><script>(async function loadSceneScripts(urls){
   const status=document.getElementById('status')
   function load(url){
     return new Promise(resolve=>{
@@ -693,5 +693,5 @@ nav{gap:5px}nav button{width:39px;height:39px}#timeBtn{padding:0 10px;gap:6px}#p
     }
   }
   init()
-})(["textures.js?v=6f1662dee4","irradiance.js?v=6f1662dee4","geometry.js?v=6f1662dee4","scanbase.js?v=6f1662dee4","scans.js?v=6f1662dee4","land.js?v=6f1662dee4","temples.js?v=6f1662dee4","garden.js?v=6f1662dee4","botany.js?v=6f1662dee4","nature.js?v=6f1662dee4","sound.js?v=6f1662dee4","physics.js?v=6f1662dee4","shaders.js?v=6f1662dee4","film.js?v=6f1662dee4","renderer.js?v=6f1662dee4","sakura.js?v=6f1662dee4","patina.js?v=6f1662dee4","craft.js?v=6f1662dee4","wild.js?v=6f1662dee4","game.js?v=6f1662dee4","touch.js?v=6f1662dee4","people-routes.js?v=6f1662dee4","people-stories.js?v=6f1662dee4","people-chat.js?v=6f1662dee4","people.js?v=6f1662dee4"])</script>
+})(["textures.js?v=77dbab72e3","irradiance.js?v=77dbab72e3","geometry.js?v=77dbab72e3","scanbase.js?v=77dbab72e3","scans.js?v=77dbab72e3","land.js?v=77dbab72e3","temples.js?v=77dbab72e3","garden.js?v=77dbab72e3","botany.js?v=77dbab72e3","nature.js?v=77dbab72e3","sound.js?v=77dbab72e3","physics.js?v=77dbab72e3","shaders.js?v=77dbab72e3","film.js?v=77dbab72e3","renderer.js?v=77dbab72e3","sakura.js?v=77dbab72e3","patina.js?v=77dbab72e3","craft.js?v=77dbab72e3","wild.js?v=77dbab72e3","game.js?v=77dbab72e3","touch.js?v=77dbab72e3","people-routes.js?v=77dbab72e3","people-stories.js?v=77dbab72e3","people-chat.js?v=77dbab72e3","people.js?v=77dbab72e3"])</script>
 </body></html>

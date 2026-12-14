@@ -4,7 +4,7 @@
 // photographed full-body atlas as a softly-lit billboard and keeps the
 // existing route, collision and dialogue systems intact.
 const festival=(()=>{
-  let enabled=true, portraitEnabled=true;
+  let enabled=false, portraitEnabled=false;
   const tau=Math.PI*2;
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
   const norm=(x,y)=>Math.hypot(x,y)||1;
@@ -101,7 +101,7 @@ const festival=(()=>{
   }
   function init(){
     hanamiCrowd.init();
-    enabled=portraitEnabled=new URLSearchParams(location.search).get('people')!=='0';
+    enabled=portraitEnabled=new URLSearchParams(location.search).get('people')==='1';
     const check=$('showPeople');
     if(check){
       check.checked=enabled;
