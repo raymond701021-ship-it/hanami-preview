@@ -28,19 +28,16 @@
   position:relative;
   width:min(1120px,100%);
   display:grid;
-  grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);
-  gap:clamp(22px,5vw,86px);
-  align-items:end;
+  grid-template-columns:clamp(112px,12vw,164px) minmax(0,1.32fr) minmax(0,1fr);
+  gap:clamp(20px,2.5vw,40px);
+  align-items:center;
   isolation:isolate;
   color:var(--chat-paper);
   text-shadow:0 1px 5px #050f0c8c;
 }
 #peopleChat .chatPortraitFrame {
-  position:absolute;
-  left:-clamp(40px,3vw,80px);
-  bottom:-8px;
-  width:clamp(150px,17vw,250px);
-  aspect-ratio:3/4;
+  width:100%;
+  aspect-ratio:1;
   pointer-events:none;
   filter:drop-shadow(0 10px 26px #0009);
   z-index:0;
@@ -50,7 +47,7 @@
   height:100%;
   background-repeat:no-repeat;
   background-size:400% 400%;
-  border-radius:48% 48% 8% 8%;
+  border-radius:50%;
   opacity:.96;
   mix-blend-mode:normal;
 }
@@ -209,15 +206,14 @@
 .touch-on #peopleChat .chatKeys { display:none }
 @media (min-width:720px) and (max-width:950px) {
   #peopleChat { --chat-edge:3.6vw }
-  #peopleChat .chatSheet { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:3vw }
+  #peopleChat .chatSheet { grid-template-columns:12vw minmax(0,1.1fr) minmax(0,1fr);gap:2vw }
 }
 @media (max-width:719px) and (min-height:531px), (orientation:portrait), (max-width:539px) {
   #peopleChat {
     --chat-edge:clamp(12px,4.5vw,27px);
     --chat-foot:calc(env(safe-area-inset-bottom,0px) + 14px);
   }
-  #peopleChat .chatSheet { grid-template-columns:minmax(0,1fr);gap:12px;width:min(580px,100%) }
-  #peopleChat .chatPortraitFrame { width:clamp(108px,32vw,170px); left:-10px; bottom:3px; opacity:.88 }
+  #peopleChat .chatSheet { grid-template-columns:clamp(60px,21vw,108px) minmax(0,1fr);gap:12px;width:min(580px,100%) }
   #peopleChat .chatSheet::before { top:-11vh;background:linear-gradient(0deg,#071817ff,#0f211ff7 56%,#11231fda 73%,#11231f8c 82%,transparent) }
   #peopleChat .chatSpeech { gap:7px;padding:0 }
   #peopleChat .chatSignature { gap:9px;padding:0 }
@@ -232,7 +228,7 @@
     min-height:3.4em;
     max-height:min(20dvh,8.6em);
   }
-  #chatOptions { grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px;max-height:25dvh }
+  #chatOptions { grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px;max-height:25dvh }
   #peopleChat #chatOptions button {
     font-size:14px;
     gap:7px;
@@ -246,27 +242,19 @@
   #peopleChat #chatOptions button::before { font-size:14px }
   #peopleChat #chatExit { min-width:54px;padding:0 2px;font-size:13px }
 }
-/* Landscape phones keep the speaker's head above the lower left text.
-   Choices may scroll independently on narrow split screens. */
+/* Landscape phones keep portrait, speech and choices on the same row. */
 @media (orientation:landscape) and (min-width:540px) and (max-height:530px) {
   #peopleChat {
     --chat-edge:clamp(12px,3.6vw,40px);
     --chat-foot:calc(env(safe-area-inset-bottom,0px) + 9px);
   }
-  #peopleChat .chatSheet { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:3.3vw }
-  #peopleChat .chatSheet::before { display:none }
+  #peopleChat .chatSheet { grid-template-columns:clamp(62px,11vw,108px) minmax(0,1.35fr) minmax(0,1fr);gap:2vw }
+  #peopleChat .chatSheet::before { top:-14vh }
   #peopleChat .chatSpeech {
     position:relative;
     gap:4px;
     padding:0;
     isolation:isolate;
-  }
-  #peopleChat .chatSpeech::before {
-    position:absolute;
-    content:"";
-    z-index:-1;
-    inset:-14vh -100vw calc(0px - var(--chat-foot));
-    background:linear-gradient(0deg,#071918fb,#0b211fed 49%,#0c191798 71%,transparent);
   }
   #peopleChat .chatSignature { padding:0;gap:8px }
   #peopleChat .chatSeal { width:20px;height:20px }

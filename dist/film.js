@@ -60,6 +60,12 @@ function filmPipeline(canvas,gl,T){
     throw Error('無法建立 HDR 畫面')
   output.setRenderTarget(null)
   history=new T.FramebufferTexture(temporal?w:1,temporal?h:1)
+  // The opaque canvas supplies RGB8. copyTexSubImage2D cannot supply a
+  // missing alpha channel to an RGBA8 history texture. TAA reads only RGB.
+  if(temporal){
+   history.format=T.RGBFormat
+   history.internalFormat='RGB8'
+  }
   history.minFilter=history.magFilter=T.LinearFilter
   history.generateMipmaps=false
   uniforms.colorMap.value=target.texture;uniforms.depthMap.value=target.depthTexture

@@ -1,6 +1,7 @@
-// Photographic layers for the unreachable horizon. The walkable garden remains
-// real 3D, while these four planes replace the old low-detail far silhouette.
+// Keep the four optional photos separate from the terrain's distant ridges.
+const ENABLE_PHOTO_BACKDROPS=false;
 function backdrops(){
+ if(!ENABLE_PHOTO_BACKDROPS)return;
  card(0,25,-124,240,92,0xffffff,46,0);
  card(-124,25,10,250,92,0xffffff,47,Math.PI/2);
  card(0,27,166,240,94,0xffffff,48,Math.PI);

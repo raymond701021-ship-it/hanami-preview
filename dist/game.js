@@ -323,7 +323,7 @@ function loadArtwork(url){
 }
 async function init(){
  try{
- const T=await import('./vendor/three.module.js?v=4341a86c5d');
+ const T=await import('./vendor/three.module.js?v=6f1662dee4');
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  gpu=gl;
  if(!gl)throw Error('WebGL 2');
